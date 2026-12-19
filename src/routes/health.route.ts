@@ -35,8 +35,12 @@ healthRouter.get('/health', (_request, response) => {
        }
      }
   */
-  return successResponse(response, {
-    status: 'ok',
-    timestamp: new Date().toISOString(),
-  }, 'API is running')
+  return successResponse(
+    response,
+    {
+      status: 'ok',
+      timestamp: new Date().toISOString(),
+    },
+    'API is running',
+  )
 })

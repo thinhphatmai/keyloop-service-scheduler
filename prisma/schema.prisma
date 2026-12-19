@@ -1,0 +1,140 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/infra/prisma-client"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// The initial SQL migration must preserve GENERATED ALWAYS AS IDENTITY,
+// DBML check constraints, the normalized service name index, and the
+// two exclusion constraints for overlapping appointments that aren't canceled.
+
+enum TechnicianLevel {
+  junior
+  mid
+  senior
+
+  @@map("technician_level")
+}
+
+model Zone {
+  id          Int          @id @default(autoincrement())
+  name        String       @unique @db.VarChar(50)
+  dealerships Dealership[]
+
+  @@map("zones")
+}
+
+model ServiceType {
+  id               Int                     @id @default(autoincrement())
+  name             String                  @db.VarChar(255)
+  duration_minutes Int
+  technicians      TechnicianServiceType[]
+  appointments     Appointment[]
+
+  @@map("service_types")
+}
+
+model Dealership {
+  id           Int           @id @default(autoincrement())
+  name         String        @db.VarChar(64)
+  address      String        @db.VarChar(255)
+  zone_id      Int
+  zone         Zone          @relation(fields: [zone_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  service_bays ServiceBay[]
+  technicians  Technician[]
+  appointments Appointment[]
+
+  @@map("dealerships")
+}
+
+model ServiceBay {
+  id            Int           @id @default(autoincrement())
+  code          String        @db.VarChar(64)
+  dealership_id Int
+  dealership    Dealership    @relation(fields: [dealership_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  appointments  Appointment[]
+
+  @@unique([dealership_id, code])
+  @@unique([dealership_id, id])
+  @@map("service_bays")
+}
+
+model User {
+  id            Int         @id @default(autoincrement())
+  full_name     String      @db.VarChar(64)
+  phone_number  String?     @db.VarChar(14)
+  password_hash String?     @db.VarChar(255)
+  customer      Customer?
+  admin         Admin?
+  technician    Technician?
+
+  @@map("users")
+}
+
+model Customer {
+  id           Int           @id @default(autoincrement())
+  user_id      Int           @unique
+  user         User          @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  appointments Appointment[]
+
+  @@map("customers")
+}
+
+model Admin {
+  id      Int  @id @default(autoincrement())
+  user_id Int  @unique
+  user    User @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("admins")
+}
+
+model Technician {
+  id            Int                     @id @default(autoincrement())
+  user_id       Int                     @unique
+  dealership_id Int
+  level         TechnicianLevel         @default(junior)
+  user          User                    @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dealership    Dealership              @relation(fields: [dealership_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  service_types TechnicianServiceType[]
+  appointments  Appointment[]
+
+  @@unique([dealership_id, id])
+  @@map("technicians")
+}
+
+model TechnicianServiceType {
+  technician_id   Int
+  service_type_id Int
+  technician      Technician  @relation(fields: [technician_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  service_type    ServiceType @relation(fields: [service_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([technician_id, service_type_id])
+  @@map("technician_service_types")
+}
+
+model Appointment {
+  id                    Int         @id @default(autoincrement())
+  customer_id           Int
+  vehicle_license_plate String      @db.VarChar(32)
+  service_type_id       Int
+  dealership_id         Int
+  service_bay_id        Int
+  technician_id         Int
+  scheduled_start_at    DateTime    @db.Timestamptz(6)
+  scheduled_end_at      DateTime    @db.Timestamptz(6)
+  started_at            DateTime?   @db.Timestamptz(6)
+  completed_at          DateTime?   @db.Timestamptz(6)
+  canceled_at           DateTime?   @db.Timestamptz(6)
+  created_at            DateTime    @default(now()) @db.Timestamptz(6)
+  customer              Customer    @relation(fields: [customer_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  service_type          ServiceType @relation(fields: [service_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  dealership            Dealership  @relation(fields: [dealership_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  service_bay           ServiceBay  @relation(fields: [dealership_id, service_bay_id], references: [dealership_id, id], onDelete: NoAction, onUpdate: NoAction)
+  technician            Technician  @relation(fields: [dealership_id, technician_id], references: [dealership_id, id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("appointments")
+}

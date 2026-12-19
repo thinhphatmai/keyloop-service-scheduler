@@ -1,5 +1,9 @@
 import type { Response } from 'express'
-import type { ApiError, ApiSuccess, PaginationMeta } from '../types/api-response.type.js'
+import type {
+  ApiError,
+  ApiSuccess,
+  PaginationMeta,
+} from '../types/api-response.type.js'
 
 export function successResponse<TData>(
   res: Response,

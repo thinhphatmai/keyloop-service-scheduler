@@ -45,9 +45,45 @@ Use [`.env.example`](.env.example) as a template. Each command loads one environ
 | `npm test` | `.env.test` | `PORT=3001` |
 | `npm start` | `.env` by default | `PORT=3000` |
 
+### Local PostgreSQL
+
+Prisma CLI uses the same environment loader as Express. `npm run db:validate` checks the schema without a database connection. For local PostgreSQL 17, use [`.env.example`](.env.example) to set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, and `POSTGRES_DB` in each environment file. Prisma derives the local connection URL from those same values. Set `DATABASE_URL` in the deployment environment when running outside development and test.
+
+The [Prisma schema](prisma/schema.prisma) maps the tables in the DBML diagram. Run `npm run db:generate` to generate the client. The dev, typecheck, and build commands also run generation automatically.
+
+| Environment | File | Database | Host port |
+| --- | --- | --- | --- |
+| Development | `.env.development` | `keyloop_dev` | `5432` |
+| Test | `.env.test` | `keyloop_test` | `5433` |
+
+Start the development database:
+
+```sh
+docker compose -p keyloop-dev --env-file .env.development up -d --wait postgres
+```
+
+Check the connection inside the container. The query should return `keyloop_dev`.
+
+```sh
+docker compose -p keyloop-dev --env-file .env.development exec -T postgres \
+  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT current_database();"'
+```
+
+Start the test database when needed:
+
+```sh
+docker compose -p keyloop-test --env-file .env.test up -d --wait postgres
+```
+
+The two Compose projects use separate containers and data volumes. Each database is created when its volume is first initialized. The commands above start PostgreSQL. Applying Prisma migrations is a separate step. Reuse the same project name and environment file with `docker compose stop postgres` to stop a container.
+
 ### API responses
 
 JSON endpoints return `{ success: true, data }` on success, with optional `message` and pagination `meta`. Errors return `{ success: false, error: { code, message } }` with an appropriate HTTP status and optional `details`. The health check reports its status and UTC timestamp under `data`.
+
+### Code formatting
+
+Run `npm run format` to format TypeScript source, tests, and the project configuration covered by Prettier. Run `npm run format:check` to check formatting without editing files.
 
 ### Tests and build
 

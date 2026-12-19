@@ -1,0 +1,83 @@
+{
+  "version": "4.0.0",
+  "darkMode": false,
+  "gridEnabling": false,
+  "currentViewName": null,
+  "defaultView": {
+    "detailLevel": "All",
+    "relationshipMode": "All",
+    "tablePositions": [
+      {
+        "name": "zones",
+        "schemaName": "public",
+        "x": 12,
+        "y": 12
+      },
+      {
+        "name": "service_types",
+        "schemaName": "public",
+        "x": 12,
+        "y": 194
+      },
+      {
+        "name": "dealerships",
+        "schemaName": "public",
+        "x": -456.40677966101697,
+        "y": 257.11864406779665
+      },
+      {
+        "name": "service_bays",
+        "schemaName": "public",
+        "x": 480.58466796875,
+        "y": 12
+      },
+      {
+        "name": "users",
+        "schemaName": "public",
+        "x": 280.81298828125,
+        "y": 194
+      },
+      {
+        "name": "customers",
+        "schemaName": "public",
+        "x": 238.391796875,
+        "y": 12
+      },
+      {
+        "name": "technicians",
+        "schemaName": "public",
+        "x": 371.6796875,
+        "y": 440
+      },
+      {
+        "name": "appointments",
+        "schemaName": "public",
+        "x": -456.40677966101697,
+        "y": 650
+      }
+    ],
+    "tableGroupCollapseStates": [],
+    "stickyNoteLayouts": [],
+    "referencePaths": [
+      {
+        "firstFieldNames": [
+          "id"
+        ],
+        "firstTableName": "zones",
+        "firstSchemaName": "public",
+        "firstRelation": "1",
+        "secondFieldNames": [
+          "zone_id"
+        ],
+        "secondTableName": "dealerships",
+        "secondSchemaName": "public",
+        "secondRelation": "*",
+        "checkPoints": []
+      }
+    ],
+    "elementPositions": [],
+    "groupCollapseStates": [],
+    "linkPaths": []
+  },
+  "views": {}
+}

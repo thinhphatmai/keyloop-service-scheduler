@@ -6,6 +6,7 @@ DISCUSSION.md
 node_modules/
 dist/
 /src/generated/
+/src/infra/prisma-client/
 .env*
 !.env.example
 .DS_Store

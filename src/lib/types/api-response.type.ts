@@ -21,5 +21,4 @@ export interface ApiError<TDetails = unknown> {
 }
 
 export type ApiResponse<TData, TDetails = unknown> =
-  | ApiSuccess<TData>
-  | ApiError<TDetails>
+  ApiSuccess<TData> | ApiError<TDetails>

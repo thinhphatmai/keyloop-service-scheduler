@@ -1,9 +1,8 @@
 import dotenv from 'dotenv'
 
 const nodeEnv = process.env.NODE_ENV
-const envFile = nodeEnv === 'development' || nodeEnv === 'test'
-  ? `.env.${nodeEnv}`
-  : '.env'
+const envFile =
+  nodeEnv === 'development' || nodeEnv === 'test' ? `.env.${nodeEnv}` : '.env'
 
 const { error } = dotenv.config({ path: envFile, quiet: true })
 
@@ -11,11 +10,53 @@ if (error && (error as NodeJS.ErrnoException).code !== 'ENOENT') {
   throw error
 }
 
-const portValue = process.env.PORT ?? '3000'
-const port = Number(portValue)
+function parsePort(value: string, name: string) {
+  const port = Number(value)
 
-if (!/^\d+$/.test(portValue) || !Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error('PORT must be an integer between 1 and 65535')
+  if (
+    !/^\d+$/.test(value) ||
+    !Number.isInteger(port) ||
+    port < 1 ||
+    port > 65535
+  ) {
+    throw new Error(`${name} must be an integer between 1 and 65535`)
+  }
+
+  return port
 }
 
-export const env = { nodeEnv, port }
+function resolveDatabaseUrl() {
+  if (nodeEnv !== 'development' && nodeEnv !== 'test') {
+    return process.env.DATABASE_URL
+  }
+
+  const { POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_PORT, POSTGRES_DB } =
+    process.env
+
+  if (
+    [POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_PORT, POSTGRES_DB].every(
+      (value) => value === undefined,
+    )
+  ) {
+    return undefined
+  }
+
+  if (!POSTGRES_USER || !POSTGRES_PASSWORD || !POSTGRES_PORT || !POSTGRES_DB) {
+    throw new Error(
+      'Local PostgreSQL requires POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_PORT, and POSTGRES_DB',
+    )
+  }
+
+  const databasePort = parsePort(POSTGRES_PORT, 'POSTGRES_PORT')
+  const user = encodeURIComponent(POSTGRES_USER)
+  const password = encodeURIComponent(POSTGRES_PASSWORD)
+  const database = encodeURIComponent(POSTGRES_DB)
+
+  return `postgresql://${user}:${password}@127.0.0.1:${databasePort}/${database}?schema=public`
+}
+
+export const env = {
+  node_env: nodeEnv,
+  port: parsePort(process.env.PORT ?? '3000', 'PORT'),
+  database_url: resolveDatabaseUrl(),
+}

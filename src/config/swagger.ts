@@ -3,7 +3,9 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import swaggerAutogen from 'swagger-autogen'
 
-const specPath = fileURLToPath(new URL('../generated/swagger.json', import.meta.url))
+const specPath = fileURLToPath(
+  new URL('../generated/swagger.json', import.meta.url),
+)
 const appPath = fileURLToPath(new URL('../app.ts', import.meta.url))
 
 mkdirSync(dirname(specPath), { recursive: true })

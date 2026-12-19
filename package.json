@@ -7,31 +7,41 @@
     "doc": "docs"
   },
   "scripts": {
+    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" prisma.config.ts package.json tsconfig.json compose.yaml",
+    "format:check": "prettier --check \"src/**/*.ts\" \"test/**/*.ts\" prisma.config.ts package.json tsconfig.json compose.yaml",
     "swagger": "tsx src/config/swagger.ts",
-    "predev": "npm run swagger",
+    "predev": "npm run db:generate && npm run swagger",
     "dev": "cross-env NODE_ENV=development tsx watch src/server.ts",
     "pretest": "npm run swagger",
     "test": "cross-env NODE_ENV=test node --import tsx --test test/*.test.ts",
-    "pretypecheck": "npm run swagger",
+    "pretypecheck": "npm run db:generate && npm run swagger",
     "typecheck": "tsc --noEmit",
-    "prebuild": "npm run swagger",
+    "prebuild": "npm run db:generate && npm run swagger",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "db:validate": "prisma validate",
+    "db:generate": "prisma generate"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "cross-env": "^10.1.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
+    "pg": "^8.23.1",
     "swagger-ui-express": "^5.0.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/swagger-ui-express": "^4.1.8",
+    "prettier": "^3.10.3",
+    "prisma": "7.10.1",
     "swagger-autogen": "2.23.7",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
