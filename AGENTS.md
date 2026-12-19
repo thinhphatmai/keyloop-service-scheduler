@@ -4,7 +4,16 @@
 
 - Implement the backend for **Scenario A — The Unified Service Scheduler** using TypeScript, Node.js, Express, Prisma, and PostgreSQL. The project uses npm and ESM.
 - The core booking flow accepts a request, checks that a bay and a qualified technician at the selected dealership are both free for the full service duration, then confirms and persists the appointment.
-- The Express starter and Prisma models are in place. The next database task is to review the initial migration SQL, including the separate overlap constraints for bays and technicians. No migration has been applied by Codex.
+- The brief is `Keyloop Coding Challange.pdf`. The client layer is mocked or stubbed (cURL examples, a test harness, or the OpenAPI spec).
+- Build the core booking flow before optional features. Current progress is listed under "Project status" in `README.md`.
+
+## Deliverables and Evaluation
+
+- System Design Document: architecture diagram, component roles, data flow, technology choices with justifications, observability strategy (logging, metrics, tracing), and how GenAI assisted the design. Record assumptions about ambiguous requirements there.
+- Git repository: `README.md` with build, run, and test instructions and an "AI Collaboration Narrative" section (how the AI was guided, how its output was verified and refined, how code quality was ensured), plus tests that validate the core business logic.
+- A 5–10 minute video: introduction and scenario, design and implementation highlights, AI collaboration (1–2 minutes), demo, and lessons and challenges.
+- The design and code should consider scalability, performance, reliability, maintainability, and observability.
+- Evaluation covers problem solving and system design, technical execution, AI engineering and verification, and communication.
 
 ## Design Decisions and Documentation
 
