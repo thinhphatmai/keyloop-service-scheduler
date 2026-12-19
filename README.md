@@ -81,6 +81,10 @@ The two Compose projects use separate containers and data volumes. Each database
 
 JSON endpoints return `{ success: true, data }` on success, with optional `message` and pagination `meta`. Errors return `{ success: false, error: { code, message } }` with an appropriate HTTP status and optional `details`. The health check reports its status and UTC timestamp under `data`.
 
+### Customer registration
+
+After applying the migrations, send `POST /api/auth/register` with a JSON body containing `full_name` (1–64 characters after trimming), `phone_number` (8–14 digits as a string), `password` (8–16 characters for the demo), and `confirm_password` (must match the password exactly). A successful request creates a user and customer profile in one transaction and returns HTTP 201 with `user_id`, `customer_id`, `full_name`, and `phone_number` under `data`. A duplicate phone number returns HTTP 409.
+
 ### Code formatting
 
 Run `npm run format` to format TypeScript source, tests, and the project configuration covered by Prettier. Run `npm run format:check` to check formatting without editing files.
@@ -102,4 +106,4 @@ Swagger Autogen reads route annotations and writes `src/generated/swagger.json`.
 
 ## Project status
 
-The Express starter includes a health endpoint, Swagger UI, and automated checks for environment-file selection and the JSON response contract. Booking endpoints, PostgreSQL migrations, booking tests, and the AI collaboration narrative are planned.
+The API includes a health endpoint, customer registration, Swagger UI, PostgreSQL migrations, and automated checks for environment-file selection and the JSON response contract. Login, booking endpoints, booking tests, and the AI collaboration narrative are planned.

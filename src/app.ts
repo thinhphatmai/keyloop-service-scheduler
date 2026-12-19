@@ -5,11 +5,13 @@ import swaggerDocument from './generated/swagger.json' with { type: 'json' }
 import { failResponse } from './lib/utils/response.js'
 import { errorHandler } from './middlewares/error.middleware.js'
 import { healthRouter } from './routes/health.route.js'
+import { apiRouter } from './routes/index.js'
 
 export const app = express()
 
 app.use(express.json())
 app.use(healthRouter)
+app.use('/api', apiRouter)
 
 if (env.node_env !== 'production') {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument))
