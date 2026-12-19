@@ -42,8 +42,18 @@ Use [`.env.example`](.env.example) as a template. Each command loads one environ
 | Command | Environment file | Local port example |
 | --- | --- | --- |
 | `npm run dev` | `.env.development` | `PORT=3000` |
-| `npm test` | `.env.test` | `PORT=3001` |
+| `npm test`, `npm run test:unit`, `npm run test:integration` | `.env.test` | `PORT=3001` |
 | `npm start` | `.env` by default | `PORT=3000` |
+
+### Authentication secret
+
+Login needs `JWT_SECRET`, at least 32 characters, to sign access tokens. Set a separate random value in `.env.development` and `.env.test`, which the template leaves empty. This command generates one:
+
+```sh
+openssl rand -hex 32
+```
+
+Without a valid secret the API still starts, but login and protected routes return HTTP 503.
 
 ### Local PostgreSQL
 
@@ -77,6 +87,13 @@ docker compose -p keyloop-test --env-file .env.test up -d --wait postgres
 
 The two Compose projects use separate containers and data volumes. Each database is created when its volume is first initialized. The commands above start PostgreSQL. Applying Prisma migrations is a separate step. Reuse the same project name and environment file with `docker compose stop postgres` to stop a container.
 
+Apply the migrations to each database before using it:
+
+```sh
+NODE_ENV=development npx prisma migrate deploy
+NODE_ENV=test npx prisma migrate deploy
+```
+
 ### API responses
 
 JSON endpoints return `{ success: true, data }` on success, with optional `message` and pagination `meta`. Errors return `{ success: false, error: { code, message } }` with an appropriate HTTP status and optional `details`. The health check reports its status and UTC timestamp under `data`.
@@ -84,6 +101,34 @@ JSON endpoints return `{ success: true, data }` on success, with optional `messa
 ### Customer registration
 
 After applying the migrations, send `POST /api/auth/register` with a JSON body containing `full_name` (1–64 characters after trimming), `phone_number` (8–14 digits as a string), `password` (8–16 characters for the demo), and `confirm_password` (must match the password exactly). A successful request creates a user and customer profile in one transaction and returns HTTP 201 with `user_id`, `customer_id`, `full_name`, and `phone_number` under `data`. A duplicate phone number returns HTTP 409.
+
+### Login
+
+Send `POST /api/auth/login` with `phone_number` and `password`. Success returns HTTP 200 with `access_token`, `token_type` (`Bearer`), `expires_in` (3600 seconds), and `user` (`user_id`, `full_name`, `phone_number`, `roles`) under `data`. A wrong password and an unknown phone number both return HTTP 401 `INVALID_CREDENTIALS`.
+
+After 5 failed attempts within 15 minutes for the same IP address and phone number, the API returns HTTP 429 `TOO_MANY_ATTEMPTS` with a `Retry-After` header. The counter is held in memory, so it resets on restart and is not shared between instances. Behind a reverse proxy, Express `trust proxy` must be configured first so that the client IP is correct.
+
+Access tokens are HS256 JWTs carrying the user ID and roles. There is no refresh or revocation: a token, including its roles, stays valid until it expires.
+
+### Protected routes
+
+Send the token in an `Authorization: Bearer <token>` header. `GET /api/auth/me` returns the `user_id` and `roles` from the token. A missing, invalid, or expired token returns HTTP 401. In Swagger UI, use **Authorize** to set the token.
+
+### Try it with cURL
+
+```sh
+curl -sS -X POST http://localhost:3000/api/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"full_name":"Demo Customer","phone_number":"0900000001","password":"demo pass","confirm_password":"demo pass"}'
+
+curl -sS -X POST http://localhost:3000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"phone_number":"0900000001","password":"demo pass"}'
+
+# Paste data.access_token from the login response.
+TOKEN='<access_token>'
+curl -sS http://localhost:3000/api/auth/me -H "Authorization: Bearer $TOKEN"
+```
 
 ### Code formatting
 
@@ -96,9 +141,13 @@ Run these commands from the repository root. Stop the dev server before starting
 ```sh
 npm run typecheck
 npm test
+npm run test:unit
+npm run test:integration
 npm run build
 npm start
 ```
+
+`npm test` covers environment loading and the response contract. `npm run test:unit` runs the Vitest unit tests without a database. `npm run test:integration` needs the test database running and migrated, and `JWT_SECRET` in `.env.test`.
 
 On macOS and Linux, run `NODE_ENV=production npm start` to start the compiled API with Swagger UI disabled. The health endpoint remains available.
 
@@ -106,4 +155,4 @@ Swagger Autogen reads route annotations and writes `src/generated/swagger.json`.
 
 ## Project status
 
-The API includes a health endpoint, customer registration, Swagger UI, PostgreSQL migrations, and automated checks for environment-file selection and the JSON response contract. Login, booking endpoints, booking tests, and the AI collaboration narrative are planned.
+The API includes a health endpoint, customer registration, login, bearer-token and role middlewares, `GET /api/auth/me`, Swagger UI, PostgreSQL migrations, and unit and integration tests for authentication. Booking endpoints, booking tests, and the AI collaboration narrative are planned.
