@@ -13,6 +13,7 @@ export function errorHandler(
   }
 
   if (error instanceof AppError) {
+    res.set(error.headers ?? {})
     return failResponse(
       res,
       error.error_code,

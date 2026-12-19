@@ -59,4 +59,5 @@ export const env = {
   node_env: nodeEnv,
   port: parsePort(process.env.PORT ?? '3000', 'PORT'),
   database_url: resolveDatabaseUrl(),
+  jwt_secret: process.env.JWT_SECRET,
 }

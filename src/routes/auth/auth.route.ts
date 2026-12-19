@@ -1,6 +1,6 @@
 import { Router } from 'express'
-import { register } from '../../controllers/auth.controller.js'
-import { RegistrationSchema } from '../../lib/types/auth.type.js'
+import { login, register } from '../../controllers/auth.controller.js'
+import { LoginSchema, RegistrationSchema } from '../../lib/types/auth.type.js'
 import { validateDto } from '../../middlewares/validate.middleware.js'
 
 export const authRouter = Router()
@@ -59,5 +59,70 @@ authRouter.post(
      #swagger.responses[409] = { description: 'Registration conflicts with an existing account' }
      #swagger.responses[500] = { description: 'An unexpected server error occurred' }
      #swagger.responses[503] = { description: 'Database is not configured or is temporarily unavailable' }
+  */
+)
+
+authRouter.post(
+  '/login',
+  validateDto(LoginSchema),
+  login,
+  /* #swagger.tags = ['Auth']
+     #swagger.summary = 'Log in with a phone number and password'
+     #swagger.requestBody = {
+       required: true,
+       content: {
+         'application/json': {
+           schema: {
+             type: 'object',
+             required: ['phone_number', 'password'],
+             additionalProperties: false,
+             properties: {
+               phone_number: { type: 'string', pattern: '^[0-9]{8,14}$' },
+               password: { type: 'string', format: 'password', minLength: 1, maxLength: 16 }
+             }
+           }
+         }
+       }
+     }
+     #swagger.responses[200] = {
+       description: 'Logged in',
+       content: {
+         'application/json': {
+           schema: {
+             type: 'object',
+             required: ['success', 'data'],
+             properties: {
+               success: { type: 'boolean', enum: [true] },
+               data: {
+                 type: 'object',
+                 required: ['access_token', 'token_type', 'expires_in', 'user'],
+                 properties: {
+                   access_token: { type: 'string', description: 'JWT' },
+                   token_type: { type: 'string', enum: ['Bearer'] },
+                   expires_in: { type: 'integer', description: 'Lifetime in seconds', example: 3600 },
+                   user: {
+                     type: 'object',
+                     required: ['user_id', 'full_name', 'phone_number', 'roles'],
+                     properties: {
+                       user_id: { type: 'integer' },
+                       full_name: { type: 'string' },
+                       phone_number: { type: 'string' },
+                       roles: { type: 'array', items: { type: 'string', enum: ['customer', 'admin', 'technician'] } }
+                     }
+                   }
+                 }
+               }
+             }
+           }
+         }
+       }
+     }
+     #swagger.responses[400] = {
+       description: 'Invalid login DTO (VALIDATION_DTO_FAILED) or malformed JSON'
+     }
+     #swagger.responses[401] = { description: 'Wrong phone number or password (INVALID_CREDENTIALS)' }
+     #swagger.responses[429] = { description: 'Too many login attempts (TOO_MANY_ATTEMPTS); see the Retry-After header' }
+     #swagger.responses[500] = { description: 'An unexpected server error occurred' }
+     #swagger.responses[503] = { description: 'Database or authentication is unavailable' }
   */
 )

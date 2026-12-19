@@ -46,3 +46,30 @@ export async function createCustomerAccount(
     throw error
   }
 }
+
+export interface LoginUser {
+  id: number
+  full_name: string
+  phone_number: string
+  password_hash: string
+  customer: { id: number } | null
+  admin: { id: number } | null
+  technician: { id: number } | null
+}
+
+export function findUserForLogin(
+  phone_number: string,
+): Promise<LoginUser | null> {
+  return getPrismaClient().user.findUnique({
+    where: { phone_number },
+    select: {
+      id: true,
+      full_name: true,
+      phone_number: true,
+      password_hash: true,
+      customer: { select: { id: true } },
+      admin: { select: { id: true } },
+      technician: { select: { id: true } },
+    },
+  })
+}
