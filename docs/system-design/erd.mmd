@@ -1,0 +1,69 @@
+erDiagram
+    zones ||..o{ dealerships : groups
+    dealerships ||..o{ service_bays : has
+    dealerships ||..o{ technicians : employs
+    users ||..o| customers : has
+    users ||..o| technicians : has
+    technicians ||--o{ technician_service_types : qualifies_for
+    service_types ||--o{ technician_service_types : has_qualified_technicians
+    customers ||..o{ appointments : books
+    service_types ||..o{ appointments : requested_for
+    dealerships ||..o{ appointments : hosts
+    service_bays ||..o{ appointments : assigned_at_same_dealership
+    technicians ||..o{ appointments : assigned_at_same_dealership
+
+    zones {
+        integer id PK
+        varchar(50) name UK "Required and nonblank"
+    }
+    service_types {
+        integer id PK
+        varchar(255) name UK "Case-insensitive after trimming"
+        integer duration_minutes "Greater than zero"
+    }
+    dealerships {
+        integer id PK
+        varchar(64) name "Required and nonempty"
+        varchar(255) address "Required and nonempty"
+        integer zone_id FK
+    }
+    service_bays {
+        integer id PK
+        varchar(64) code "Unique within the dealership"
+        integer dealership_id FK
+    }
+    users {
+        integer id PK
+        varchar(64) full_name "Required and nonblank"
+        varchar(14) phone_number
+        varchar(255) password_hash
+    }
+    customers {
+        integer id PK
+        integer user_id FK,UK
+    }
+    technicians {
+        integer id PK
+        integer user_id FK,UK
+        integer dealership_id FK
+        technician_level level "Required, default junior"
+    }
+    technician_service_types {
+        integer technician_id PK,FK
+        integer service_type_id PK,FK
+    }
+    appointments {
+        integer id PK
+        integer customer_id FK
+        varchar(32) vehicle_license_plate "Required"
+        integer service_type_id FK
+        integer dealership_id FK
+        integer service_bay_id FK
+        integer technician_id FK
+        timestamptz scheduled_start_at "Required"
+        timestamptz scheduled_end_at "Required, after scheduled_start_at"
+        timestamptz started_at "Optional"
+        timestamptz completed_at "Optional"
+        timestamptz canceled_at "Optional"
+        timestamptz created_at "Required, default now()"
+    }

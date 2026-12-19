@@ -1,0 +1,96 @@
+// PostgreSQL migrations will use GENERATED ALWAYS AS IDENTITY for auto-generated IDs.
+Table zones {
+  id integer [pk, increment]
+  name varchar(50) [not null, unique, check: `name ~ '[^[:space:]]'`]
+}
+
+Table service_types {
+  id integer [pk, increment]
+  name varchar(255) [not null, check: `name ~ '[^[:space:]]'`]
+  duration_minutes integer [not null, check: `duration_minutes > 0`]
+
+  indexes {
+    (`lower(regexp_replace(name, '^[[:space:]]+|[[:space:]]+$', '', 'g'))`) [unique]
+  }
+}
+
+Table dealerships {
+  id integer [pk, increment]
+  name varchar(64) [not null, check: `name ~ '[^[:space:]]'`]
+  address varchar(255) [not null, check: `address ~ '[^[:space:]]'`]
+  zone_id integer [not null, ref: > zones.id]
+}
+
+Table service_bays {
+  id integer [pk, increment]
+  code varchar(64) [not null, check: `code ~ '[^[:space:]]'`]
+  dealership_id integer [not null, ref: > dealerships.id]
+
+  indexes {
+    (dealership_id, code) [unique]
+    (dealership_id, id) [unique]
+  }
+}
+
+Table users {
+  id integer [pk, increment]
+  full_name varchar(64) [not null, check: `full_name ~ '[^[:space:]]'`]
+  phone_number varchar(14)
+  password_hash varchar(255)
+}
+
+Table customers {
+  id integer [pk, increment]
+  user_id integer [not null, unique, ref: - users.id]
+}
+
+Enum technician_level {
+  junior
+  mid
+  senior
+}
+
+Table technicians {
+  id integer [pk, increment]
+  user_id integer [not null, unique, ref: - users.id]
+  dealership_id integer [not null, ref: > dealerships.id]
+  level technician_level [not null, default: 'junior', note: 'Descriptive level']
+
+  indexes {
+    (dealership_id, id) [unique]
+  }
+}
+
+Table technician_service_types {
+  technician_id integer [not null, ref: > technicians.id]
+  service_type_id integer [not null, ref: > service_types.id]
+
+  indexes {
+    (technician_id, service_type_id) [pk]
+  }
+}
+
+Table appointments {
+  id integer [pk, increment]
+  customer_id integer [not null, ref: > customers.id]
+  vehicle_license_plate varchar(32) [not null]
+  service_type_id integer [not null, ref: > service_types.id]
+  dealership_id integer [not null, ref: > dealerships.id]
+  service_bay_id integer [not null]
+  technician_id integer [not null]
+  scheduled_start_at timestamptz [not null]
+  scheduled_end_at timestamptz [not null]
+  started_at timestamptz [null]
+  completed_at timestamptz [null]
+  canceled_at timestamptz [null, note: 'Canceled appointments release both resources and remain in history']
+  created_at timestamptz [not null, default: `now()`]
+
+  checks {
+    `scheduled_end_at > scheduled_start_at` [name: 'appointments_scheduled_end_after_start']
+  }
+}
+
+Ref: appointments.(dealership_id, service_bay_id) > service_bays.(dealership_id, id)
+Ref: appointments.(dealership_id, technician_id) > technicians.(dealership_id, id)
+
+// When confirming an appointment, verify that (technician_id, service_type_id) exists in technician_service_types.
