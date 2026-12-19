@@ -66,8 +66,8 @@ model ServiceBay {
 model User {
   id            Int         @id @default(autoincrement())
   full_name     String      @db.VarChar(64)
-  phone_number  String?     @db.VarChar(14)
-  password_hash String?     @db.VarChar(255)
+  phone_number  String      @unique @db.VarChar(14)
+  password_hash String      @db.VarChar(255)
   customer      Customer?
   admin         Admin?
   technician    Technician?

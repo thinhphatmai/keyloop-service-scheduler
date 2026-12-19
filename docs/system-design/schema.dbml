@@ -35,8 +35,8 @@ Table service_bays {
 Table users {
   id integer [pk, increment]
   full_name varchar(64) [not null, check: `full_name ~ '[^[:space:]]'`]
-  phone_number varchar(14)
-  password_hash varchar(255)
+  phone_number varchar(14) [not null, unique]
+  password_hash varchar(255) [not null, check: `password_hash ~ '[^[:space:]]'`]
 
   checks {
     `phone_number IS NULL OR phone_number ~ '^[0-9]{8,14}$'` [name: 'users_phone_number_format']
