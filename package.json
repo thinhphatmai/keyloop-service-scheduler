@@ -16,6 +16,8 @@
     "test": "cross-env NODE_ENV=test node --import tsx --test test/*.test.ts",
     "pretest:unit": "npm run db:generate",
     "test:unit": "cross-env NODE_ENV=test vitest run test/units",
+    "pretest:integration": "npm run db:generate && npm run swagger",
+    "test:integration": "cross-env NODE_ENV=test vitest run test/integration",
     "pretypecheck": "npm run db:generate && npm run swagger",
     "typecheck": "tsc --noEmit",
     "prebuild": "npm run db:generate && npm run swagger",
