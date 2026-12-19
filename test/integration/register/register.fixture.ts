@@ -54,6 +54,14 @@ export async function startRegistrationTestServer() {
           signal: AbortSignal.timeout(5_000),
         })
       },
+      login(body: { phone_number: string; password: string }) {
+        return fetch(`http://127.0.0.1:${port}/api/auth/login`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(5_000),
+        })
+      },
       async close() {
         try {
           await new Promise<void>((resolve, reject) => {
