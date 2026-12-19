@@ -44,6 +44,11 @@ Table customers {
   user_id integer [not null, unique, ref: - users.id]
 }
 
+Table admins {
+  id integer [pk, increment]
+  user_id integer [not null, unique, ref: - users.id]
+}
+
 Enum technician_level {
   junior
   mid

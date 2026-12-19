@@ -3,6 +3,7 @@ erDiagram
     dealerships ||..o{ service_bays : has
     dealerships ||..o{ technicians : employs
     users ||..o| customers : has
+    users ||..o| admins : has
     users ||..o| technicians : has
     technicians ||--o{ technician_service_types : qualifies_for
     service_types ||--o{ technician_service_types : has_qualified_technicians
@@ -39,6 +40,10 @@ erDiagram
         varchar(255) password_hash
     }
     customers {
+        integer id PK
+        integer user_id FK,UK
+    }
+    admins {
         integer id PK
         integer user_id FK,UK
     }
