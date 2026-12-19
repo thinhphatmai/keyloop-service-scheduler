@@ -2,3 +2,10 @@ KEYLOOP-JOB.md
 SCENARIOS-VI.md
 DISCUSSION.md
 /docs/system-design/SYSTEM-DESIGN-VI.md
+
+node_modules/
+dist/
+/src/generated/
+.env*
+!.env.example
+.DS_Store

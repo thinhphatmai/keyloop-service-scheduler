@@ -18,6 +18,52 @@ A mock client will call an Express REST API. A TypeScript service running on Nod
 - [Entity relationship diagram](docs/system-design/erd.mmd)
 - [Database schema in DBML](docs/system-design/schema.dbml)
 
+## Local development
+
+The starter was verified with Node.js 24 and npm 11. From the repository root, install the locked dependencies and start the API.
+
+```sh
+npm ci
+npm run dev
+```
+
+The starter defaults to port 3000 and can run without a database. In a second terminal, check the API.
+
+```sh
+curl -fsS http://localhost:3000/health
+```
+
+The health check returns HTTP 200 with `data.status` set to `ok` and a UTC timestamp in `data.timestamp`. The interactive Swagger UI is available at [http://localhost:3000/api-docs/](http://localhost:3000/api-docs/) outside production.
+
+### Environment files
+
+Use [`.env.example`](.env.example) as a template. Each command loads one environment file. Values already set in the process environment take precedence.
+
+| Command | Environment file | Local port example |
+| --- | --- | --- |
+| `npm run dev` | `.env.development` | `PORT=3000` |
+| `npm test` | `.env.test` | `PORT=3001` |
+| `npm start` | `.env` by default | `PORT=3000` |
+
+### API responses
+
+JSON endpoints return `{ success: true, data }` on success, with optional `message` and pagination `meta`. Errors return `{ success: false, error: { code, message } }` with an appropriate HTTP status and optional `details`. The health check reports its status and UTC timestamp under `data`.
+
+### Tests and build
+
+Run these commands from the repository root. Stop the dev server before starting the compiled API on the same port.
+
+```sh
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+On macOS and Linux, run `NODE_ENV=production npm start` to start the compiled API with Swagger UI disabled. The health endpoint remains available.
+
+Swagger Autogen reads route annotations and writes `src/generated/swagger.json`. The dev, test, typecheck, and build commands generate it automatically. Run `npm run swagger` to regenerate it after editing route annotations.
+
 ## Project status
 
-This initial version contains the data model and booking design. API code, database migrations, and automated tests are planned. Setup, run, and test instructions and the AI collaboration narrative will be added as implementation progresses.
+The Express starter includes a health endpoint, Swagger UI, and automated checks for environment-file selection and the JSON response contract. Booking endpoints, PostgreSQL migrations, booking tests, and the AI collaboration narrative are planned.

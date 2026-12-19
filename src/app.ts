@@ -1,0 +1,21 @@
+import express from 'express'
+import swaggerUi from 'swagger-ui-express'
+import { env } from './config/env.js'
+import swaggerDocument from './generated/swagger.json' with { type: 'json' }
+import { failResponse } from './lib/utils/response.js'
+import { errorHandler } from './middlewares/error.middleware.js'
+import { healthRouter } from './routes/health.route.js'
+
+export const app = express()
+
+app.use(express.json())
+app.use(healthRouter)
+
+if (env.nodeEnv !== 'production') {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument))
+}
+
+app.use((_request, response) => {
+  return failResponse(response, 'NOT_FOUND', 'Route not found', 404)
+})
+app.use(errorHandler)
