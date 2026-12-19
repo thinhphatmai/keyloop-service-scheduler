@@ -62,6 +62,12 @@ export async function startRegistrationTestServer() {
           signal: AbortSignal.timeout(5_000),
         })
       },
+      me(authorization?: string) {
+        return fetch(`http://127.0.0.1:${port}/api/auth/me`, {
+          headers: authorization ? { authorization } : {},
+          signal: AbortSignal.timeout(5_000),
+        })
+      },
       async close() {
         try {
           await new Promise<void>((resolve, reject) => {

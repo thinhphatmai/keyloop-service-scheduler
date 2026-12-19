@@ -51,6 +51,11 @@ export const user_roles = ['customer', 'admin', 'technician'] as const
 
 export type UserRole = (typeof user_roles)[number]
 
+export interface AuthContext {
+  user_id: number
+  roles: UserRole[]
+}
+
 export interface LoginResult {
   access_token: string
   token_type: 'Bearer'

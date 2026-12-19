@@ -17,6 +17,11 @@ const result = await generateSwagger(specPath, [appPath], {
     version: '1.0.0',
   },
   servers: [{ url: '/' }],
+  components: {
+    securitySchemes: {
+      bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+    },
+  },
 })
 
 if (!result || !result.success) {

@@ -1,5 +1,9 @@
 import type { Request, Response } from 'express'
-import type { LoginInput, RegistrationInput } from '../lib/types/auth.type.js'
+import type {
+  AuthContext,
+  LoginInput,
+  RegistrationInput,
+} from '../lib/types/auth.type.js'
 import { successResponse } from '../lib/utils/response.js'
 import { loginUser, registerCustomer } from '../services/auth.service.js'
 
@@ -18,4 +22,9 @@ export async function login(
   const session = await loginUser(request.body, request.ip ?? 'unknown')
   response.set('Cache-Control', 'no-store')
   return successResponse(response, session)
+}
+
+export function getCurrentUser(_request: Request, response: Response) {
+  const { user_id, roles } = response.locals.auth as AuthContext
+  return successResponse(response, { user_id, roles })
 }

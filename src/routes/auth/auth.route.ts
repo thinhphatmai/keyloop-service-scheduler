@@ -1,6 +1,11 @@
 import { Router } from 'express'
-import { login, register } from '../../controllers/auth.controller.js'
+import {
+  getCurrentUser,
+  login,
+  register,
+} from '../../controllers/auth.controller.js'
 import { LoginSchema, RegistrationSchema } from '../../lib/types/auth.type.js'
+import { requireAuth } from '../../middlewares/auth.middleware.js'
 import { validateDto } from '../../middlewares/validate.middleware.js'
 
 export const authRouter = Router()
@@ -124,5 +129,39 @@ authRouter.post(
      #swagger.responses[429] = { description: 'Too many login attempts (TOO_MANY_ATTEMPTS); see the Retry-After header' }
      #swagger.responses[500] = { description: 'An unexpected server error occurred' }
      #swagger.responses[503] = { description: 'Database or authentication is unavailable' }
+  */
+)
+
+authRouter.get(
+  '/me',
+  requireAuth,
+  getCurrentUser,
+  /* #swagger.tags = ['Auth']
+     #swagger.summary = 'Get the identity carried by the access token'
+     #swagger.security = [{ "bearerAuth": [] }]
+     #swagger.responses[200] = {
+       description: 'The authenticated user',
+       content: {
+         'application/json': {
+           schema: {
+             type: 'object',
+             required: ['success', 'data'],
+             properties: {
+               success: { type: 'boolean', enum: [true] },
+               data: {
+                 type: 'object',
+                 required: ['user_id', 'roles'],
+                 properties: {
+                   user_id: { type: 'integer' },
+                   roles: { type: 'array', items: { type: 'string', enum: ['customer', 'admin', 'technician'] } }
+                 }
+               }
+             }
+           }
+         }
+       }
+     }
+     #swagger.responses[401] = { description: 'Missing, invalid or expired token (UNAUTHORIZED)' }
+     #swagger.responses[503] = { description: 'Authentication is not configured' }
   */
 )
