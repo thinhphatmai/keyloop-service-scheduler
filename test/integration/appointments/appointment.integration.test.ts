@@ -303,6 +303,75 @@ describe('POST /api/appointments access', () => {
       await expect(start(next.id)).resolves.toMatchObject({ status: 200 })
     })
 
+    it('lets only an admin close a job someone else left open', async () => {
+      const appointment = await book()
+      const prisma = getPrismaClient()
+      const admin = await prisma.user.create({
+        data: {
+          full_name: 'Booking admin',
+          phone_number: `09${String(randomInt(1_000_000_000_000)).padStart(12, '0')}`,
+          password_hash: 'unused',
+          admin: { create: {} },
+        },
+      })
+      const close = async (
+        appointment_id: number,
+        role: UserRole,
+        user_id: number,
+      ) => {
+        const response = await fetch(
+          `${url.replace('/appointments', '/admin/appointments')}/${appointment_id}/complete`,
+          {
+            method: 'PATCH',
+            headers: {
+              authorization: `Bearer ${await signAccessToken(user_id, [role])}`,
+            },
+            signal: AbortSignal.timeout(10_000),
+          },
+        )
+        return { status: response.status, body: await response.json() }
+      }
+      const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+      try {
+        await expect(
+          close(appointment.id, 'admin', admin.id),
+        ).resolves.toMatchObject({
+          status: 409,
+          body: { error: { code: 'APPOINTMENT_NOT_COMPLETABLE' } },
+        })
+        await expect(
+          close(appointment.id, 'technician', ids.technician_user),
+        ).resolves.toMatchObject({ status: 403 })
+        // An admin role in the token without an admin record.
+        await expect(
+          close(appointment.id, 'admin', customer_user_id),
+        ).resolves.toMatchObject({ status: 403 })
+        await expect(
+          close(missing_user_id, 'admin', admin.id),
+        ).resolves.toMatchObject({ status: 404 })
+
+        await prisma.appointment.update({
+          where: { id: appointment.id },
+          data: { started_at: new Date() },
+        })
+        const closed = await close(appointment.id, 'admin', admin.id)
+        expect(closed).toMatchObject({ status: 200 })
+        await expect(close(appointment.id, 'admin', admin.id)).resolves.toEqual(
+          closed,
+        )
+        await expect(
+          prisma.appointment.findUnique({ where: { id: appointment.id } }),
+        ).resolves.toMatchObject({ completed_at: expect.any(Date) })
+        expect(info).toHaveBeenCalledExactlyOnceWith(
+          `Appointment ${appointment.id} was completed by admin user ${admin.id}`,
+        )
+      } finally {
+        info.mockRestore()
+        await prisma.admin.delete({ where: { user_id: admin.id } })
+        await prisma.user.delete({ where: { id: admin.id } })
+      }
+    })
+
     it('rejects completing a canceled appointment', async () => {
       const appointment = await book()
       await getPrismaClient().appointment.update({

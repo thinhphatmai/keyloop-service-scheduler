@@ -135,6 +135,8 @@ A job can start from its scheduled start until just before its scheduled end. A 
 
 Send `PATCH /api/appointments/:appointment_id/complete` the same way to record `completed_at`, which releases the bay, technician and vehicle. Repeating it returns the recorded time. An appointment that has not started or was canceled returns HTTP 409. Both endpoints return HTTP 404 for an unknown or unassigned appointment.
 
+If a technician leaves a started job open, an admin can close it with `PATCH /api/admin/appointments/:appointment_id/complete`. The server logs which admin user closed it.
+
 ### Try it with cURL
 
 ```sh

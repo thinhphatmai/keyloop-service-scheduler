@@ -8,6 +8,7 @@ import { successResponse } from '../lib/utils/response.js'
 import {
   bookAppointment,
   completeAppointment,
+  completeAppointmentAsAdmin,
   startAppointment,
 } from '../services/appointment.service.js'
 
@@ -44,5 +45,18 @@ export async function markAppointmentCompleted(
   const { user_id } = response.locals.auth
   const { appointment_id } = response.locals.validated_params
   const appointment = await completeAppointment(user_id, appointment_id)
+  return successResponse(response, appointment)
+}
+
+export async function markAppointmentCompletedByAdmin(
+  _request: Request,
+  response: Response<
+    unknown,
+    { auth: AuthContext; validated_params: AppointmentIdParams }
+  >,
+) {
+  const { user_id } = response.locals.auth
+  const { appointment_id } = response.locals.validated_params
+  const appointment = await completeAppointmentAsAdmin(user_id, appointment_id)
   return successResponse(response, appointment)
 }

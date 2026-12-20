@@ -7,6 +7,9 @@ import { pickRandom } from '../lib/utils/random.js'
 import {
   completeAppointmentUnderLock,
   createAppointmentUnderLock,
+  findAdminByUserId,
+  findAppointmentDealership,
+  findAppointmentState,
   findAssignedAppointment,
   findBays,
   findDelayedAppointmentIds,
@@ -276,6 +279,23 @@ export async function bookAppointment(
   }
 }
 
+async function runAppointmentTransaction<T>(
+  change: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  try {
+    return await getPrismaClient().$transaction(change)
+  } catch (error) {
+    if (isAppointmentDatabaseUnavailable(error)) {
+      throw new AppError(
+        'DATABASE_UNAVAILABLE',
+        503,
+        'Database is temporarily unavailable',
+      )
+    }
+    throw error
+  }
+}
+
 // Runs a technician's change to one of their appointments under the dealership
 // lock, so the appointment and its resources cannot change in between.
 async function withAssignedAppointment<T>(
@@ -289,38 +309,23 @@ async function withAssignedAppointment<T>(
     technician_id: number,
   ) => Promise<T>,
 ): Promise<T> {
-  try {
-    return await getPrismaClient().$transaction(async (tx) => {
-      const technician = await findTechnicianByUserId(tx, user_id)
-      if (!technician) {
-        throw new AppError('FORBIDDEN', 403, 'You do not have access')
-      }
-
-      await lockDealership(tx, technician.dealership_id)
-      const appointment = await findAssignedAppointment(
-        tx,
-        appointment_id,
-        technician.id,
-      )
-      if (!appointment) {
-        throw new AppError(
-          'APPOINTMENT_NOT_FOUND',
-          404,
-          'Appointment not found',
-        )
-      }
-      return change(tx, appointment, technician.id)
-    })
-  } catch (error) {
-    if (isAppointmentDatabaseUnavailable(error)) {
-      throw new AppError(
-        'DATABASE_UNAVAILABLE',
-        503,
-        'Database is temporarily unavailable',
-      )
+  return runAppointmentTransaction(async (tx) => {
+    const technician = await findTechnicianByUserId(tx, user_id)
+    if (!technician) {
+      throw new AppError('FORBIDDEN', 403, 'You do not have access')
     }
-    throw error
-  }
+
+    await lockDealership(tx, technician.dealership_id)
+    const appointment = await findAssignedAppointment(
+      tx,
+      appointment_id,
+      technician.id,
+    )
+    if (!appointment) {
+      throw new AppError('APPOINTMENT_NOT_FOUND', 404, 'Appointment not found')
+    }
+    return change(tx, appointment, technician.id)
+  })
 }
 
 export async function startAppointment(
@@ -414,37 +419,95 @@ export async function startAppointment(
   return { id: appointment_id, started_at: toWorkshopIso(started_at) }
 }
 
+// Records the completion of a started appointment, or returns the time already
+// recorded. The caller must hold the dealership lock.
+async function completeUnderLock(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+  appointment: {
+    started_at: Date | null
+    completed_at: Date | null
+    canceled_at: Date | null
+  },
+  technician_id: number,
+): Promise<{ completed_at: Date; recorded_now: boolean }> {
+  const not_completable = new AppError(
+    'APPOINTMENT_NOT_COMPLETABLE',
+    409,
+    'Only a started appointment can be completed',
+  )
+  if (appointment.canceled_at) throw not_completable
+  if (appointment.completed_at) {
+    return { completed_at: appointment.completed_at, recorded_now: false }
+  }
+  if (!appointment.started_at) throw not_completable
+
+  const now = new Date()
+  if (
+    !(await completeAppointmentUnderLock(
+      tx,
+      appointment_id,
+      technician_id,
+      now,
+    ))
+  ) {
+    throw not_completable
+  }
+  return { completed_at: now, recorded_now: true }
+}
+
 export async function completeAppointment(
   user_id: number,
   appointment_id: number,
 ) {
-  const completed_at = await withAssignedAppointment(
+  const { completed_at } = await withAssignedAppointment(
     user_id,
     appointment_id,
-    async (tx, appointment, technician_id) => {
-      const not_completable = new AppError(
-        'APPOINTMENT_NOT_COMPLETABLE',
-        409,
-        'Only a started appointment can be completed',
-      )
-      if (appointment.canceled_at) throw not_completable
-      if (appointment.completed_at) return appointment.completed_at
-      if (!appointment.started_at) throw not_completable
+    (tx, appointment, technician_id) =>
+      completeUnderLock(tx, appointment_id, appointment, technician_id),
+  )
 
-      const now = new Date()
-      if (
-        !(await completeAppointmentUnderLock(
-          tx,
-          appointment_id,
-          technician_id,
-          now,
-        ))
-      ) {
-        throw not_completable
+  return { id: appointment_id, completed_at: toWorkshopIso(completed_at) }
+}
+
+// For a job the assigned technician left open, which would otherwise keep its
+// bay, technician and vehicle busy.
+export async function completeAppointmentAsAdmin(
+  user_id: number,
+  appointment_id: number,
+) {
+  const { completed_at, recorded_now } = await runAppointmentTransaction(
+    async (tx) => {
+      // The roles in the token can be up to an hour old.
+      if (!(await findAdminByUserId(tx, user_id))) {
+        throw new AppError('FORBIDDEN', 403, 'You do not have access')
       }
-      return now
+      const not_found = new AppError(
+        'APPOINTMENT_NOT_FOUND',
+        404,
+        'Appointment not found',
+      )
+      const target = await findAppointmentDealership(tx, appointment_id)
+      if (!target) throw not_found
+
+      await lockDealership(tx, target.dealership_id)
+      const appointment = await findAppointmentState(tx, appointment_id)
+      if (!appointment) throw not_found
+
+      return completeUnderLock(
+        tx,
+        appointment_id,
+        appointment,
+        appointment.technician_id,
+      )
     },
   )
 
+  // Nothing in the database says who closed it, so leave a trace.
+  if (recorded_now) {
+    console.info(
+      `Appointment ${appointment_id} was completed by admin user ${user_id}`,
+    )
+  }
   return { id: appointment_id, completed_at: toWorkshopIso(completed_at) }
 }

@@ -387,7 +387,7 @@ Cách làm (đã chốt): database chỉ lấy lịch có thể trùng, ứng d�
 | 4. Kiểm thử | Xong | Integration 38/38, unit 120/120, `npm test` 7/7. Chưa chạy `EXPLAIN ANALYZE`: dữ liệu hiện quá nhỏ để kết luận |
 
 Giới hạn đã biết:
-- Kỹ thuật viên quên bấm hoàn thành thì khoang và người đó luôn bị giữ cho các lịch sát giờ, đến khi được bấm. Đã chốt **không** đặt mốc tự hết hạn: việc quên bấm được cho là hiếm, vì kỹ thuật viên cần bấm để công việc được tính (giả định). Mở rộng: admin đóng ca.
+- Kỹ thuật viên quên bấm hoàn thành thì khoang và người đó luôn bị giữ cho các lịch sát giờ, đến khi được bấm. Đã chốt **không** đặt mốc tự hết hạn: việc quên bấm được cho là hiếm, vì kỹ thuật viên cần bấm để công việc được tính (giả định). Admin đóng được ca bị bỏ quên (mục 7).
 - Hai request có thể cùng thấy một khoang trống. Ràng buộc database chặn, và việc chọn lại làm ở bước 5.
 
 **Khối 4.8 (xong):** `pickRandom` trong `src/lib/utils/random.ts`, dùng `crypto.randomInt`, chọn một khoang và một kỹ thuật viên trong danh sách rảnh.
@@ -443,3 +443,9 @@ Kết quả B4: integration 46/46, bộ đồng thời chạy lặp nhiều lầ
 | 503 | `DATABASE_UNAVAILABLE` | Không thể truy cập database hoặc transaction hết thời gian |
 
 `PATCH /api/appointments/:appointment_id/complete` cũng dùng token của kỹ thuật viên được phân công, không cần body. Server ghi `completed_at` và trả `200` với `data.id` và `data.completed_at`. Gửi lại trả cùng thời điểm đã ghi. Lịch chưa bắt đầu hoặc đã huỷ trả `409 APPOINTMENT_NOT_COMPLETABLE`; các mã 400, 401, 403, 404, 503 như API bắt đầu.
+
+Đã chốt: chống bấm nhầm hoàn thành là việc của giao diện, bằng một bước xác nhận trước khi gọi API. Backend không có hoàn tác (giới hạn đã biết); phạm vi bài này không hiện thực giao diện.
+
+Đã chốt: ca làm xong mà chưa bấm bắt đầu thì không hoàn thành được, và sau `scheduled_end_at` cũng không bắt đầu bù được (giới hạn đã biết). Không cho hoàn thành thẳng một ca chưa bắt đầu, vì `started_at` sẽ trống hoặc phải điền số giả.
+
+Đã chốt: admin đóng được ca đã bắt đầu mà bị bỏ quên, qua `PATCH /api/admin/appointments/:appointment_id/complete`. Quy tắc và mã lỗi như API hoàn thành, riêng 404 chỉ khi lịch không tồn tại. Admin không thuộc đại lý nào nên đóng được ca ở mọi đại lý. Database chưa có cột ghi người đóng, nên server ghi log.

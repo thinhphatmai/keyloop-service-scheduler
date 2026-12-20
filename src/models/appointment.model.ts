@@ -158,6 +158,40 @@ export function findTechnicianByUserId(
   })
 }
 
+export function findAdminByUserId(
+  tx: Prisma.TransactionClient,
+  user_id: number,
+) {
+  return tx.admin.findUnique({ where: { user_id }, select: { id: true } })
+}
+
+// An appointment never changes dealership, so this is safe to read before the
+// lock that it names.
+export function findAppointmentDealership(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+) {
+  return tx.appointment.findUnique({
+    where: { id: appointment_id },
+    select: { dealership_id: true },
+  })
+}
+
+export function findAppointmentState(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+) {
+  return tx.appointment.findUnique({
+    where: { id: appointment_id },
+    select: {
+      technician_id: true,
+      started_at: true,
+      completed_at: true,
+      canceled_at: true,
+    },
+  })
+}
+
 export function findAssignedAppointment(
   tx: Prisma.TransactionClient,
   appointment_id: number,
