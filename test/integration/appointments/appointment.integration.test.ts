@@ -220,6 +220,293 @@ describe('POST /api/appointments access', () => {
     })
   })
 
+  describe('PATCH /api/appointments/:appointment_id/start', () => {
+    async function book(time = '09:00', plate = '51A-12345') {
+      const response = await post('customer', customer_user_id, {
+        scheduled_start_time: time,
+        vehicle_license_plate: plate,
+      })
+      expect(response.status).toBe(201)
+      return response.body.data as { id: number; scheduled_start_at: string }
+    }
+
+    async function change(
+      action: 'start' | 'complete',
+      appointment_id: number | string,
+      role: UserRole | null = 'technician',
+      user_id = ids.technician_user,
+    ) {
+      const response = await fetch(`${url}/${appointment_id}/${action}`, {
+        method: 'PATCH',
+        headers: role
+          ? {
+              authorization: `Bearer ${await signAccessToken(user_id, [role])}`,
+            }
+          : {},
+        signal: AbortSignal.timeout(10_000),
+      })
+      return { status: response.status, body: await response.json() }
+    }
+
+    const start = (
+      appointment_id: number | string,
+      role?: UserRole | null,
+      user_id?: number,
+    ) => change('start', appointment_id, role, user_id)
+    const complete = (
+      appointment_id: number | string,
+      role?: UserRole | null,
+      user_id?: number,
+    ) => change('complete', appointment_id, role, user_id)
+
+    afterEach(() => vi.useRealTimers())
+
+    it('completes a started appointment once and releases its resources', async () => {
+      const first = await book()
+      const next = await book('09:03', '51A-54321')
+      const first_start = new Date(first.scheduled_start_at).getTime()
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(first_start)
+
+      await expect(complete(first.id)).resolves.toMatchObject({
+        status: 409,
+        body: { error: { code: 'APPOINTMENT_NOT_COMPLETABLE' } },
+      })
+      await expect(start(first.id)).resolves.toMatchObject({ status: 200 })
+      await expect(complete(first.id, null)).resolves.toMatchObject({
+        status: 401,
+      })
+      await expect(
+        complete(first.id, 'customer', customer_user_id),
+      ).resolves.toMatchObject({ status: 403 })
+      await expect(complete(missing_user_id)).resolves.toMatchObject({
+        status: 404,
+      })
+
+      vi.setSystemTime(first_start + 4 * 60_000)
+      const results = await Promise.all([
+        complete(first.id),
+        complete(first.id),
+      ])
+      expect(results[0]).toMatchObject({
+        status: 200,
+        body: {
+          data: {
+            id: first.id,
+            completed_at: next.scheduled_start_at.replace('09:03', '09:04'),
+          },
+        },
+      })
+      expect(results[1]).toEqual(results[0])
+      vi.setSystemTime(first_start + 5 * 60_000)
+      await expect(complete(first.id)).resolves.toEqual(results[0])
+      await expect(start(next.id)).resolves.toMatchObject({ status: 200 })
+    })
+
+    it('rejects completing a canceled appointment', async () => {
+      const appointment = await book()
+      await getPrismaClient().appointment.update({
+        where: { id: appointment.id },
+        data: { started_at: new Date(), canceled_at: new Date() },
+      })
+      await expect(complete(appointment.id)).resolves.toMatchObject({
+        status: 409,
+        body: { error: { code: 'APPOINTMENT_NOT_COMPLETABLE' } },
+      })
+    })
+
+    it('accepts a late start only before the scheduled end', async () => {
+      const appointment = await book()
+      const end =
+        new Date(appointment.scheduled_start_at).getTime() + 3 * 60_000
+      vi.useFakeTimers({ toFake: ['Date'] })
+
+      vi.setSystemTime(end)
+      await expect(start(appointment.id)).resolves.toMatchObject({
+        status: 409,
+        body: { error: { code: 'APPOINTMENT_START_EXPIRED' } },
+      })
+      vi.setSystemTime(end - 1000)
+      await expect(start(appointment.id)).resolves.toMatchObject({
+        status: 200,
+      })
+    })
+
+    it('warns when a late start may delay a later booking', async () => {
+      const first = await book()
+      const next = await book('09:03', '51A-54321')
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(first.scheduled_start_at).getTime() + 60_000)
+
+      try {
+        await expect(start(first.id)).resolves.toMatchObject({ status: 200 })
+        expect(warn).toHaveBeenCalledExactlyOnceWith(
+          `Appointment ${first.id} started late and may delay appointments ${next.id}`,
+        )
+      } finally {
+        warn.mockRestore()
+      }
+    })
+
+    it('does not start a vehicle that another job still has', async () => {
+      const first = await book()
+      const next = await book('09:03')
+      const prisma = getPrismaClient()
+      const user = await prisma.user.create({
+        data: {
+          full_name: 'Second technician',
+          phone_number: `09${String(randomInt(1_000_000_000_000)).padStart(12, '0')}`,
+          password_hash: 'unused',
+        },
+      })
+      const technician = await prisma.technician.create({
+        data: { user_id: user.id, dealership_id: ids.dealership },
+      })
+      const bay = await prisma.serviceBay.create({
+        data: { code: `SECOND-${suffix}`, dealership_id: ids.dealership },
+      })
+      try {
+        // Only the plate is shared between the two jobs.
+        await prisma.appointment.update({
+          where: { id: next.id },
+          data: { technician_id: technician.id, service_bay_id: bay.id },
+        })
+        vi.useFakeTimers({ toFake: ['Date'] })
+        vi.setSystemTime(new Date(first.scheduled_start_at))
+        await expect(start(first.id)).resolves.toMatchObject({ status: 200 })
+        vi.setSystemTime(new Date(next.scheduled_start_at))
+        await expect(
+          start(next.id, 'technician', user.id),
+        ).resolves.toMatchObject({
+          status: 409,
+          body: { error: { code: 'APPOINTMENT_RESOURCES_BUSY' } },
+        })
+      } finally {
+        await prisma.appointment.deleteMany({
+          where: { dealership_id: ids.dealership },
+        })
+        await prisma.serviceBay.delete({ where: { id: bay.id } })
+        await prisma.technician.delete({ where: { id: technician.id } })
+        await prisma.user.delete({ where: { id: user.id } })
+      }
+    })
+
+    it('records the server clock once, including for concurrent retries', async () => {
+      const appointment = await book()
+      const scheduled_start = new Date(appointment.scheduled_start_at)
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(scheduled_start)
+
+      const expected = {
+        status: 200,
+        body: {
+          success: true,
+          data: {
+            id: appointment.id,
+            started_at: appointment.scheduled_start_at,
+          },
+        },
+      }
+      expect(
+        await Promise.all([start(appointment.id), start(appointment.id)]),
+      ).toEqual([expected, expected])
+
+      vi.setSystemTime(scheduled_start.getTime() + 60_000)
+      await expect(start(appointment.id)).resolves.toEqual(expected)
+      await expect(
+        getPrismaClient().appointment.findUnique({
+          where: { id: appointment.id },
+        }),
+      ).resolves.toMatchObject({
+        scheduled_start_at: scheduled_start,
+        scheduled_end_at: new Date(scheduled_start.getTime() + 3 * 60_000),
+        started_at: scheduled_start,
+      })
+    })
+
+    it('requires the assigned technician and validates the path ID', async () => {
+      const appointment = await book()
+      const prisma = getPrismaClient()
+      const other_user = await prisma.user.create({
+        data: {
+          full_name: 'Another technician',
+          phone_number: `09${String(randomInt(1_000_000_000_000)).padStart(12, '0')}`,
+          password_hash: 'unused',
+          technician: { create: { dealership_id: ids.dealership } },
+        },
+      })
+      try {
+        await expect(start(appointment.id, null)).resolves.toMatchObject({
+          status: 401,
+        })
+        await expect(
+          start(appointment.id, 'customer', customer_user_id),
+        ).resolves.toMatchObject({ status: 403 })
+        await expect(
+          start(appointment.id, 'technician', customer_user_id),
+        ).resolves.toMatchObject({ status: 403 })
+        await expect(
+          start(appointment.id, 'technician', other_user.id),
+        ).resolves.toMatchObject({ status: 404 })
+        await expect(start(missing_user_id)).resolves.toMatchObject({
+          status: 404,
+        })
+        await expect(start('2147483648')).resolves.toMatchObject({
+          status: 400,
+        })
+      } finally {
+        await prisma.technician.delete({ where: { user_id: other_user.id } })
+        await prisma.user.delete({ where: { id: other_user.id } })
+      }
+    })
+
+    it('rejects starts before the scheduled time and on canceled or completed appointments', async () => {
+      const appointment = await book()
+      const prisma = getPrismaClient()
+      const where = { id: appointment.id }
+      await expect(start(appointment.id)).resolves.toMatchObject({
+        status: 409,
+        body: { error: { code: 'APPOINTMENT_TOO_EARLY' } },
+      })
+      await prisma.appointment.update({
+        where,
+        data: { canceled_at: new Date() },
+      })
+      await expect(start(appointment.id)).resolves.toMatchObject({
+        status: 409,
+        body: { error: { code: 'APPOINTMENT_NOT_STARTABLE' } },
+      })
+      await prisma.appointment.update({
+        where,
+        data: { canceled_at: null, completed_at: new Date() },
+      })
+      await expect(start(appointment.id)).resolves.toMatchObject({
+        status: 409,
+        body: { error: { code: 'APPOINTMENT_NOT_STARTABLE' } },
+      })
+      await expect(
+        prisma.appointment.findUnique({ where }),
+      ).resolves.toMatchObject({ started_at: null })
+    })
+
+    it('makes the next job wait until the late one is completed', async () => {
+      const first = await book()
+      const next = await book('09:03', '51A-54321')
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(first.scheduled_start_at).getTime() + 120_000)
+      await expect(start(first.id)).resolves.toMatchObject({ status: 200 })
+
+      vi.setSystemTime(new Date(next.scheduled_start_at))
+      await expect(start(next.id)).resolves.toMatchObject({
+        status: 409,
+        body: { error: { code: 'APPOINTMENT_RESOURCES_BUSY' } },
+      })
+      await expect(complete(first.id)).resolves.toMatchObject({ status: 200 })
+      await expect(start(next.id)).resolves.toMatchObject({ status: 200 })
+    })
+  })
+
   it('answers 403 for a customer token without a customer record', async () => {
     await expect(post('customer', missing_user_id)).resolves.toMatchObject({
       status: 403,

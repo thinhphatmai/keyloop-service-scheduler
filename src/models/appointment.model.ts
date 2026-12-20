@@ -148,6 +148,130 @@ export async function createAppointmentUnderLock(
   return tx.appointment.create({ data, select: { id: true } })
 }
 
+export function findTechnicianByUserId(
+  tx: Prisma.TransactionClient,
+  user_id: number,
+) {
+  return tx.technician.findUnique({
+    where: { user_id },
+    select: { id: true, dealership_id: true },
+  })
+}
+
+export function findAssignedAppointment(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+  technician_id: number,
+) {
+  return tx.appointment.findUnique({
+    where: { id: appointment_id, technician_id },
+    select: {
+      service_bay_id: true,
+      vehicle_license_plate: true,
+      scheduled_start_at: true,
+      scheduled_end_at: true,
+      started_at: true,
+      completed_at: true,
+      canceled_at: true,
+    },
+  })
+}
+
+// A vehicle can have appointments at several dealerships, so the dealership lock
+// alone cannot serialize their starts. Take it after the dealership lock. The
+// two-key form never collides with the dealership locks.
+export async function lockVehicle(
+  tx: Prisma.TransactionClient,
+  vehicle_license_plate: string,
+): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(1, hashtext(${vehicle_license_plate}))`
+}
+
+export async function hasActiveResourceConflict(
+  tx: Prisma.TransactionClient,
+  technician_id: number,
+  service_bay_id: number,
+  vehicle_license_plate: string,
+): Promise<boolean> {
+  const appointment = await tx.appointment.findFirst({
+    where: {
+      started_at: { not: null },
+      completed_at: null,
+      canceled_at: null,
+      OR: [{ technician_id }, { service_bay_id }, { vehicle_license_plate }],
+    },
+    select: { id: true },
+  })
+  return appointment !== null
+}
+
+// Booked appointments that have not started, still have time left and begin
+// before busy_until, on the same technician or service bay.
+export async function findDelayedAppointmentIds(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+  technician_id: number,
+  service_bay_id: number,
+  now: Date,
+  busy_until: Date,
+): Promise<number[]> {
+  const appointments = await tx.appointment.findMany({
+    where: {
+      id: { not: appointment_id },
+      started_at: null,
+      completed_at: null,
+      canceled_at: null,
+      scheduled_start_at: { lt: busy_until },
+      scheduled_end_at: { gt: now },
+      OR: [{ technician_id }, { service_bay_id }],
+    },
+    select: { id: true },
+    orderBy: { scheduled_start_at: 'asc' },
+  })
+  return appointments.map(({ id }) => id)
+}
+
+// The dealership lock serializes starts for different appointments sharing a
+// resource. The update also checks the current state of this appointment.
+export async function startAppointmentUnderLock(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+  technician_id: number,
+  started_at: Date,
+): Promise<boolean> {
+  const { count } = await tx.appointment.updateMany({
+    where: {
+      id: appointment_id,
+      technician_id,
+      started_at: null,
+      completed_at: null,
+      canceled_at: null,
+    },
+    data: { started_at },
+  })
+  return count === 1
+}
+
+// The caller must hold the dealership lock.
+export async function completeAppointmentUnderLock(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+  technician_id: number,
+  completed_at: Date,
+): Promise<boolean> {
+  const { count } = await tx.appointment.updateMany({
+    where: {
+      id: appointment_id,
+      technician_id,
+      started_at: { not: null },
+      completed_at: null,
+      canceled_at: null,
+    },
+    data: { completed_at },
+  })
+  return count === 1
+}
+
 // Names what an insert collided with, or null when the error is something else.
 // The pg driver adapter only puts the constraint name in the message.
 export function getBookingConflict(

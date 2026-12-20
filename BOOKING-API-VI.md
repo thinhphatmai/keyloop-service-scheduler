@@ -1,6 +1,6 @@
 # API đặt lịch: nội dung thảo luận
 
-Trạng thái: **Đã chốt** (đã thống nhất), **Đề xuất** (quan điểm của AI, chờ bạn quyết). Chưa có phần nào được hiện thực.
+Trạng thái: **Đã chốt** (đã thống nhất), **Đề xuất** (quan điểm của AI, chờ bạn quyết). API đặt lịch cơ bản, API bắt đầu và hoàn thành công việc đã được hiện thực. Các mục mở rộng còn lại nằm ở mục 6.
 
 Các quyết định ở mục 4 và 4b đã chốt. Kế hoạch triển khai ở mục 5.
 
@@ -193,7 +193,7 @@ Tình huống: lịch đã lưu nhưng client không nhận được phản hồ
 
 - 4.6 chỉ xét **một xe** (theo biển số đã chuẩn hoá), ở mọi đại lý, mọi khách. Khoang và kỹ thuật viên xét ở 4.7.
 - Lịch chưa huỷ chiếm chỗ từ `scheduled_start_at` đến giờ sớm hơn giữa `scheduled_end_at` và `completed_at`, khoảng `[)`: lịch nối tiếp được nhận.
-- `completed_at` được hỗ trợ ngay. `started_at` và API để kỹ thuật viên bấm bắt đầu, hoàn thành **làm sau**.
+- `completed_at` được dùng để tính thời điểm nhả tài nguyên. API ghi `started_at` và `completed_at` ở mục 7.
 - Ca trước quá giờ mà chưa xong vẫn cho đặt lịch sau **cho cùng xe**. Khoang và kỹ thuật viên theo khối 4.7.
 - Trùng thì trả `409 VEHICLE_ALREADY_BOOKED`, không tiết lộ lịch của ai.
 - Kiểm tra ở service để báo lỗi sớm; ràng buộc database mới chặn được request đồng thời.
@@ -213,16 +213,17 @@ A là lịch mới, B là các lịch chưa huỷ, chưa hoàn thành của khoa
 | Lịch trong B | Khoang, kỹ thuật viên bị giữ đến |
 |---|---|
 | Chưa bắt đầu | `scheduled_end_at` |
-| Đang làm, chưa quá giờ | `scheduled_end_at` |
-| Đang làm, quá giờ, còn trong mức cho phép | `scheduled_end_at` + mức cho phép |
+| Đang làm, chưa quá giờ dự kiến | giờ dự kiến xong |
+| Đang làm, quá giờ dự kiến, còn trong mức cho phép | giờ dự kiến xong + mức cho phép |
 | Đang làm, quá cả mức cho phép | bây giờ + mức cho phép |
 
+- Giờ dự kiến xong: giờ muộn hơn giữa `scheduled_end_at` và `started_at` + thời lượng đã đặt, để ca bắt đầu trễ không bị coi là xong đúng giờ. Đây là giả định.
 - Mức cho phép: thời lượng đã đặt của lịch B × 1/3 nếu dưới 30 phút, × 1/2 nếu từ 30 phút, làm tròn lên phút. Đây là giả định.
 - Lịch đã hoàn thành giữ đến giờ sớm hơn giữa `scheduled_end_at` và `completed_at`.
 - `409 SLOT_UNAVAILABLE` nói rõ thiếu gì: `No service bay is available at that time`, `No technician is available at that time`, thiếu cả hai thì `No service bay or technician is available at that time`.
 - A bị chồng khi A bắt đầu trước mốc giữ và kết thúc sau giờ bắt đầu của B. Khoảng `[)`.
 - Chỉ áp dụng cho khoang và kỹ thuật viên. Xe đang trễ vẫn đặt tiếp được (khối 4.6).
-- Làm ngay trong 4.7 vì `started_at`, `completed_at` đã có trong database; API ghi hai cột này làm sau, test gán trực tiếp.
+- Logic ở mục 4.7 đọc `started_at` và `completed_at`. Hai API ở mục 7 ghi hai cột này.
 - Chỉ nằm ở service vì phụ thuộc giờ hiện tại; ràng buộc database không đổi.
 
 Ví dụ B là lịch 08:00–09:00, chưa xong (được trễ 30 phút):
@@ -421,5 +422,24 @@ Kết quả B4: integration 46/46, bộ đồng thời chạy lặp nhiều lầ
 - `422 OUTSIDE_WORKING_HOURS`: gợi ý giờ gần nhất còn trống.
 - Log mỗi lần đặt lịch (mục 4b, câu 8).
 - Idempotency cho request đặt lịch (mục 4b).
-- API để kỹ thuật viên bắt đầu và hoàn thành lịch; cảnh báo lịch kế tiếp có nguy cơ trễ.
+- Cảnh báo lịch kế tiếp có nguy cơ trễ.
 - Rate limit đặt lịch (mục 4b, câu 7), ngay khi luồng đặt chạy được.
+
+## 7. API bắt đầu và hoàn thành công việc
+
+`PATCH /api/appointments/:appointment_id/start` dùng token của kỹ thuật viên được phân công, không cần body. Server ghi thời điểm thực tế vào `started_at` và trả `200` với `data.id` và `data.started_at` theo giờ Việt Nam. Gửi lại trong khi công việc đang diễn ra trả cùng thời điểm đã ghi.
+
+Đã chốt: khách đến trễ vẫn được bắt đầu khi còn trước `scheduled_end_at`, kể cả khi ca này sẽ đè lên lịch sau; lịch sau chấp nhận bị trễ và server ghi log cảnh báo. Đúng hoặc sau `scheduled_end_at` thì không được bắt đầu. Có cho bắt đầu trước giờ hẹn hay không: **chưa chốt**, hiện chưa cho. Khoang, kỹ thuật viên hoặc xe đang ở ca khác chỉ bắt đầu được ca này khi ca kia đã hoàn thành. Transaction dùng cùng khoá đại lý với luồng đặt lịch; khi bắt đầu còn khoá thêm theo biển số, vì một xe có thể có lịch ở hai đại lý.
+
+| HTTP | Mã | Khi nào |
+|---|---|---|
+| 400 | `VALIDATION_DTO_FAILED` | ID lịch hẹn sai định dạng hoặc ngoài phạm vi |
+| 401 / 403 | `UNAUTHORIZED` / `FORBIDDEN` | Thiếu quyền truy cập |
+| 404 | `APPOINTMENT_NOT_FOUND` | Lịch không tồn tại hoặc không được giao cho kỹ thuật viên này |
+| 409 | `APPOINTMENT_TOO_EARLY` | Chưa tới giờ bắt đầu theo lịch |
+| 409 | `APPOINTMENT_START_EXPIRED` | Đã đến hoặc qua `scheduled_end_at` |
+| 409 | `APPOINTMENT_NOT_STARTABLE` | Lịch đã huỷ, đã hoàn thành hoặc trạng thái đã đổi khi cập nhật |
+| 409 | `APPOINTMENT_RESOURCES_BUSY` | Khoang, kỹ thuật viên hoặc xe còn ca đang làm |
+| 503 | `DATABASE_UNAVAILABLE` | Không thể truy cập database hoặc transaction hết thời gian |
+
+`PATCH /api/appointments/:appointment_id/complete` cũng dùng token của kỹ thuật viên được phân công, không cần body. Server ghi `completed_at` và trả `200` với `data.id` và `data.completed_at`. Gửi lại trả cùng thời điểm đã ghi. Lịch chưa bắt đầu hoặc đã huỷ trả `409 APPOINTMENT_NOT_COMPLETABLE`; các mã 400, 401, 403, 404, 503 như API bắt đầu.

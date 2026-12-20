@@ -3,10 +3,13 @@ import type { ZodType } from 'zod'
 import { AppError } from '../lib/types/app-error.type.js'
 
 export function validateDto(
-  schema: ZodType<{ body: unknown }>,
+  schema: ZodType<{ body?: unknown; params?: unknown }>,
 ): RequestHandler {
-  return (request, _response, next) => {
-    const result = schema.safeParse({ body: request.body })
+  return (request, response, next) => {
+    const result = schema.safeParse({
+      body: request.body,
+      params: request.params,
+    })
 
     if (!result.success) {
       const messages = result.error.issues.map((issue) => issue.message)
@@ -20,7 +23,10 @@ export function validateDto(
       )
     }
 
-    request.body = result.data.body
+    if ('body' in result.data) request.body = result.data.body
+    if ('params' in result.data) {
+      response.locals.validated_params = result.data.params
+    }
     return next()
   }
 }

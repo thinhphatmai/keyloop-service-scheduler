@@ -2,17 +2,24 @@ import { Prisma } from '../infra/prisma-client/client.js'
 import { getPrismaClient, isDatabaseUnavailable } from '../infra/prisma.js'
 import { AppError } from '../lib/types/app-error.type.js'
 import type { AppointmentInput } from '../lib/types/appointment.type.js'
-import { isFree } from '../lib/utils/occupancy.js'
+import { getHeldUntil, isFree } from '../lib/utils/occupancy.js'
 import { pickRandom } from '../lib/utils/random.js'
 import {
+  completeAppointmentUnderLock,
   createAppointmentUnderLock,
+  findAssignedAppointment,
   findBays,
+  findDelayedAppointmentIds,
   findQualifiedTechnicians,
+  findTechnicianByUserId,
   getBookingConflict,
+  hasActiveResourceConflict,
   hasQualifiedTechnician,
   hasServiceBay,
   hasVehicleConflict,
   lockDealership,
+  lockVehicle,
+  startAppointmentUnderLock,
 } from '../models/appointment.model.js'
 import {
   findDealershipById,
@@ -39,6 +46,15 @@ export interface BookedAppointment {
   technician: { id: number; full_name: string }
   scheduled_start_at: string
   scheduled_end_at: string
+}
+
+function isAppointmentDatabaseUnavailable(error: unknown): boolean {
+  // P2028 can occur if waiting for the dealership lock exhausts the transaction.
+  return (
+    (error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2028') ||
+    isDatabaseUnavailable(error)
+  )
 }
 
 export async function bookAppointment(
@@ -248,12 +264,7 @@ export async function bookAppointment(
       )
     }
 
-    // The AppErrors thrown above pass through unchanged.
-    // P2028: the transaction ran out of time, usually waiting for the lock.
-    const timed_out =
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === 'P2028'
-    if (timed_out || isDatabaseUnavailable(error)) {
+    if (isAppointmentDatabaseUnavailable(error)) {
       throw new AppError(
         'DATABASE_UNAVAILABLE',
         503,
@@ -263,4 +274,177 @@ export async function bookAppointment(
 
     throw error
   }
+}
+
+// Runs a technician's change to one of their appointments under the dealership
+// lock, so the appointment and its resources cannot change in between.
+async function withAssignedAppointment<T>(
+  user_id: number,
+  appointment_id: number,
+  change: (
+    tx: Prisma.TransactionClient,
+    appointment: NonNullable<
+      Awaited<ReturnType<typeof findAssignedAppointment>>
+    >,
+    technician_id: number,
+  ) => Promise<T>,
+): Promise<T> {
+  try {
+    return await getPrismaClient().$transaction(async (tx) => {
+      const technician = await findTechnicianByUserId(tx, user_id)
+      if (!technician) {
+        throw new AppError('FORBIDDEN', 403, 'You do not have access')
+      }
+
+      await lockDealership(tx, technician.dealership_id)
+      const appointment = await findAssignedAppointment(
+        tx,
+        appointment_id,
+        technician.id,
+      )
+      if (!appointment) {
+        throw new AppError(
+          'APPOINTMENT_NOT_FOUND',
+          404,
+          'Appointment not found',
+        )
+      }
+      return change(tx, appointment, technician.id)
+    })
+  } catch (error) {
+    if (isAppointmentDatabaseUnavailable(error)) {
+      throw new AppError(
+        'DATABASE_UNAVAILABLE',
+        503,
+        'Database is temporarily unavailable',
+      )
+    }
+    throw error
+  }
+}
+
+export async function startAppointment(
+  user_id: number,
+  appointment_id: number,
+) {
+  const started_at = await withAssignedAppointment(
+    user_id,
+    appointment_id,
+    async (tx, appointment, technician_id) => {
+      const not_startable = (message: string) =>
+        new AppError('APPOINTMENT_NOT_STARTABLE', 409, message)
+
+      if (appointment.canceled_at || appointment.completed_at) {
+        throw not_startable(
+          'A canceled or completed appointment cannot be started',
+        )
+      }
+      if (appointment.started_at) return appointment.started_at
+
+      await lockVehicle(tx, appointment.vehicle_license_plate)
+      // Read the clock after the locks: waiting for them takes time.
+      const now = new Date()
+      if (now < appointment.scheduled_start_at) {
+        throw new AppError(
+          'APPOINTMENT_TOO_EARLY',
+          409,
+          'The appointment cannot be started before its scheduled start',
+        )
+      }
+      // The booked window is what was held for the customer. Half-open, like
+      // every other range: the end itself is already too late.
+      if (now >= appointment.scheduled_end_at) {
+        throw new AppError(
+          'APPOINTMENT_START_EXPIRED',
+          409,
+          'The appointment can no longer be started after its scheduled end',
+        )
+      }
+
+      // An unfinished job is still occupying its resources and its vehicle,
+      // even if its estimated finishing time used for booking has passed.
+      if (
+        await hasActiveResourceConflict(
+          tx,
+          technician_id,
+          appointment.service_bay_id,
+          appointment.vehicle_license_plate,
+        )
+      ) {
+        throw new AppError(
+          'APPOINTMENT_RESOURCES_BUSY',
+          409,
+          'The service bay, technician or vehicle is still on another appointment',
+        )
+      }
+
+      if (
+        !(await startAppointmentUnderLock(
+          tx,
+          appointment_id,
+          technician_id,
+          now,
+        ))
+      ) {
+        throw not_startable(
+          'The appointment state changed before it could be started',
+        )
+      }
+
+      // A late start may run into bookings already made. That is accepted; the
+      // warning lets the workshop rearrange them.
+      const busy_until = getHeldUntil({ ...appointment, started_at: now }, now)
+      const delayed_ids = await findDelayedAppointmentIds(
+        tx,
+        appointment_id,
+        technician_id,
+        appointment.service_bay_id,
+        now,
+        busy_until,
+      )
+      if (delayed_ids.length > 0) {
+        console.warn(
+          `Appointment ${appointment_id} started late and may delay appointments ${delayed_ids.join(', ')}`,
+        )
+      }
+      return now
+    },
+  )
+
+  return { id: appointment_id, started_at: toWorkshopIso(started_at) }
+}
+
+export async function completeAppointment(
+  user_id: number,
+  appointment_id: number,
+) {
+  const completed_at = await withAssignedAppointment(
+    user_id,
+    appointment_id,
+    async (tx, appointment, technician_id) => {
+      const not_completable = new AppError(
+        'APPOINTMENT_NOT_COMPLETABLE',
+        409,
+        'Only a started appointment can be completed',
+      )
+      if (appointment.canceled_at) throw not_completable
+      if (appointment.completed_at) return appointment.completed_at
+      if (!appointment.started_at) throw not_completable
+
+      const now = new Date()
+      if (
+        !(await completeAppointmentUnderLock(
+          tx,
+          appointment_id,
+          technician_id,
+          now,
+        ))
+      ) {
+        throw not_completable
+      }
+      return now
+    },
+  )
+
+  return { id: appointment_id, completed_at: toWorkshopIso(completed_at) }
 }

@@ -1,10 +1,65 @@
 import { Router } from 'express'
-import { createAppointment } from '../../controllers/appointment.controller.js'
-import { AppointmentSchema } from '../../lib/types/appointment.type.js'
+import {
+  createAppointment,
+  markAppointmentCompleted,
+  markAppointmentStarted,
+} from '../../controllers/appointment.controller.js'
+import {
+  AppointmentIdSchema,
+  AppointmentSchema,
+} from '../../lib/types/appointment.type.js'
 import { requireAuth, requireRole } from '../../middlewares/auth.middleware.js'
 import { validateDto } from '../../middlewares/validate.middleware.js'
 
 export const appointmentRouter = Router()
+
+appointmentRouter.patch(
+  '/appointments/:appointment_id/start',
+  requireAuth,
+  requireRole('technician'),
+  validateDto(AppointmentIdSchema),
+  markAppointmentStarted,
+  /* #swagger.tags = ['Appointments']
+     #swagger.summary = 'Start an assigned appointment as a technician'
+     #swagger.description = 'The server records the actual start from the scheduled start until just before the scheduled end. A late start may delay later bookings. Send no request body. Repeating the request while the appointment is in progress returns the recorded time.'
+     #swagger.security = [{ "bearerAuth": [] }]
+     #swagger.parameters['appointment_id'] = { in: 'path', required: true, '@schema': { type: 'integer', minimum: 1, maximum: 2147483647 } }
+     #swagger.responses[200] = {
+       description: 'The recorded actual start in Asia/Ho_Chi_Minh.',
+       content: { 'application/json': { example: { success: true, data: { id: 1, started_at: '2026-12-21T09:01:30+07:00' } } } }
+     }
+     #swagger.responses[400] = { description: 'Invalid appointment ID (VALIDATION_DTO_FAILED)' }
+     #swagger.responses[401] = { description: 'Missing, invalid or expired access token (UNAUTHORIZED)' }
+     #swagger.responses[403] = { description: 'The user is not a technician (FORBIDDEN)' }
+     #swagger.responses[404] = { description: 'No appointment with this ID is assigned to this technician (APPOINTMENT_NOT_FOUND)' }
+     #swagger.responses[409] = { description: 'Too early (APPOINTMENT_TOO_EARLY), at or after the scheduled end (APPOINTMENT_START_EXPIRED), canceled or completed (APPOINTMENT_NOT_STARTABLE), or an unfinished appointment holds the bay, technician or vehicle (APPOINTMENT_RESOURCES_BUSY)' }
+     #swagger.responses[503] = { description: 'Database is temporarily unavailable (DATABASE_UNAVAILABLE)' }
+  */
+)
+
+appointmentRouter.patch(
+  '/appointments/:appointment_id/complete',
+  requireAuth,
+  requireRole('technician'),
+  validateDto(AppointmentIdSchema),
+  markAppointmentCompleted,
+  /* #swagger.tags = ['Appointments']
+     #swagger.summary = 'Complete an assigned appointment as a technician'
+     #swagger.description = 'The server records the actual completion of a started appointment, which releases its bay, technician and vehicle. Send no request body. Repeating the request returns the recorded time.'
+     #swagger.security = [{ "bearerAuth": [] }]
+     #swagger.parameters['appointment_id'] = { in: 'path', required: true, '@schema': { type: 'integer', minimum: 1, maximum: 2147483647 } }
+     #swagger.responses[200] = {
+       description: 'The recorded actual completion in Asia/Ho_Chi_Minh.',
+       content: { 'application/json': { example: { success: true, data: { id: 1, completed_at: '2026-12-21T09:45:00+07:00' } } } }
+     }
+     #swagger.responses[400] = { description: 'Invalid appointment ID (VALIDATION_DTO_FAILED)' }
+     #swagger.responses[401] = { description: 'Missing, invalid or expired access token (UNAUTHORIZED)' }
+     #swagger.responses[403] = { description: 'The user is not a technician (FORBIDDEN)' }
+     #swagger.responses[404] = { description: 'No appointment with this ID is assigned to this technician (APPOINTMENT_NOT_FOUND)' }
+     #swagger.responses[409] = { description: 'Not started or canceled (APPOINTMENT_NOT_COMPLETABLE)' }
+     #swagger.responses[503] = { description: 'Database is temporarily unavailable (DATABASE_UNAVAILABLE)' }
+  */
+)
 
 appointmentRouter.post(
   '/appointments',

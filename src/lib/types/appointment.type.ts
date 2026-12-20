@@ -67,3 +67,15 @@ export const AppointmentSchema = z.object({
 })
 
 export type AppointmentInput = z.infer<typeof AppointmentSchema>['body']
+
+export const AppointmentIdSchema = z.object({
+  params: z.object({
+    appointment_id: z
+      .string()
+      .regex(/^\d+$/, 'appointment_id must be a positive integer')
+      .transform(Number)
+      .pipe(idField('appointment_id')),
+  }),
+})
+
+export type AppointmentIdParams = z.infer<typeof AppointmentIdSchema>['params']

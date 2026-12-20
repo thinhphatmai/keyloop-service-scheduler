@@ -127,6 +127,14 @@ Use the public catalog endpoints to look up dealership and service type IDs. `GE
 
 The two endpoints share a limit of 45 requests per minute per client IP. A booking screen needs two requests, so this allows about 22 screen loads a minute from one shared network; it is an assumption to revisit with real traffic data. Above the limit they return HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The counter is kept in memory, so it resets on restart and is not shared between instances.
 
+### Start and complete an appointment
+
+Send `PATCH /api/appointments/:appointment_id/start` with the assigned technician's bearer token and no request body. The server records its current time in `started_at` and returns HTTP 200 with `id` and `started_at` under `data`. The response shows the time in `Asia/Ho_Chi_Minh`. Repeating the request while the job is in progress returns the original start time.
+
+A job can start from its scheduled start until just before its scheduled end. A late start is accepted even if it delays a later booking; the server logs a warning naming the affected appointments. Starting returns HTTP 409 if the appointment is too early, past its scheduled end, canceled, or completed, or if the assigned bay, technician or vehicle is still on another unfinished job.
+
+Send `PATCH /api/appointments/:appointment_id/complete` the same way to record `completed_at`, which releases the bay, technician and vehicle. Repeating it returns the recorded time. An appointment that has not started or was canceled returns HTTP 409. Both endpoints return HTTP 404 for an unknown or unassigned appointment.
+
 ### Try it with cURL
 
 ```sh
@@ -171,4 +179,4 @@ Swagger Autogen reads route annotations and writes `src/generated/swagger.json`.
 
 ## Project status
 
-The API includes a health endpoint, customer registration, login, bearer-token and role middlewares, `GET /api/auth/me`, public dealership and service type catalogs, Swagger UI, and PostgreSQL migrations. Authentication has unit and integration tests, and the catalog endpoints have unit and integration tests. Booking endpoints, booking tests, and the AI collaboration narrative are planned.
+The API includes health, customer registration, login, `GET /api/auth/me`, public dealership and service type catalogs, appointment booking, and endpoints for assigned technicians to start and complete a job. Integration tests cover booking, concurrent requests, and the start and completion transitions. Suggested booking times, the cancellation endpoint, and the AI Collaboration Narrative are planned.

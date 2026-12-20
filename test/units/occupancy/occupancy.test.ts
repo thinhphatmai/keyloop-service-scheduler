@@ -48,6 +48,11 @@ describe('getHeldUntil', () => {
     expect(heldUntil('09:50', { started: '08:00' })).toEqual(at('10:20'))
   })
 
+  it('pushes the finish back when the job starts late', () => {
+    expect(heldUntil('08:55', { started: '08:50' })).toEqual(at('09:50'))
+    expect(heldUntil('10:00', { started: '08:50' })).toEqual(at('10:20'))
+  })
+
   it('releases at completion, but not later than the scheduled end', () => {
     const early = { started: '08:00', completed: '08:40' }
     const late = { started: '08:00', completed: '09:20' }

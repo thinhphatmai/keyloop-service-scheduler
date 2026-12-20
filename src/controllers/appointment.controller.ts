@@ -1,8 +1,15 @@
 import type { Request, Response } from 'express'
-import type { AppointmentInput } from '../lib/types/appointment.type.js'
+import type {
+  AppointmentInput,
+  AppointmentIdParams,
+} from '../lib/types/appointment.type.js'
 import type { AuthContext } from '../lib/types/auth.type.js'
 import { successResponse } from '../lib/utils/response.js'
-import { bookAppointment } from '../services/appointment.service.js'
+import {
+  bookAppointment,
+  completeAppointment,
+  startAppointment,
+} from '../services/appointment.service.js'
 
 export async function createAppointment(
   request: Request<Record<string, string>, unknown, AppointmentInput>,
@@ -12,4 +19,30 @@ export async function createAppointment(
   const { user_id } = response.locals.auth as AuthContext
   const appointment = await bookAppointment(user_id, request.body)
   return successResponse(response, appointment, undefined, 201)
+}
+
+export async function markAppointmentStarted(
+  _request: Request,
+  response: Response<
+    unknown,
+    { auth: AuthContext; validated_params: AppointmentIdParams }
+  >,
+) {
+  const { user_id } = response.locals.auth
+  const { appointment_id } = response.locals.validated_params
+  const appointment = await startAppointment(user_id, appointment_id)
+  return successResponse(response, appointment)
+}
+
+export async function markAppointmentCompleted(
+  _request: Request,
+  response: Response<
+    unknown,
+    { auth: AuthContext; validated_params: AppointmentIdParams }
+  >,
+) {
+  const { user_id } = response.locals.auth
+  const { appointment_id } = response.locals.validated_params
+  const appointment = await completeAppointment(user_id, appointment_id)
+  return successResponse(response, appointment)
 }

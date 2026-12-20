@@ -28,14 +28,20 @@ export function getHeldUntil(appointment: OccupancyTimes, now: Date): Date {
     return completed_at < scheduled_end_at ? completed_at : scheduled_end_at
   }
 
-  // Not started, or still within its scheduled time: trust the schedule.
-  if (!started_at || now <= scheduled_end_at) {
-    return scheduled_end_at
-  }
+  // Not started: trust the schedule.
+  if (!started_at) return scheduled_end_at
 
-  // Overrunning: expect it to finish within the allowance after its end.
+  // A late start pushes the finish back: the job still needs its full length.
+  const duration_ms =
+    scheduled_end_at.getTime() - appointment.scheduled_start_at.getTime()
+  const planned_end = new Date(
+    Math.max(scheduled_end_at.getTime(), started_at.getTime() + duration_ms),
+  )
+  if (now <= planned_end) return planned_end
+
+  // Overrunning: expect it to finish within the allowance after that.
   const allowance_ms = lateAllowanceMs(appointment)
-  const expected_end = new Date(scheduled_end_at.getTime() + allowance_ms)
+  const expected_end = new Date(planned_end.getTime() + allowance_ms)
   if (expected_end >= now) return expected_end
 
   // Even that has passed, so count the allowance again from now.
