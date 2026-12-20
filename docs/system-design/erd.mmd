@@ -60,7 +60,7 @@ erDiagram
     appointments {
         integer id PK
         integer customer_id FK
-        varchar(32) vehicle_license_plate "Required"
+        varchar(32) vehicle_license_plate "Required, no overlapping appointments"
         integer service_type_id FK
         integer dealership_id FK
         integer service_bay_id FK
@@ -68,7 +68,7 @@ erDiagram
         timestamptz scheduled_start_at "Required"
         timestamptz scheduled_end_at "Required, after scheduled_start_at"
         timestamptz started_at "Optional"
-        timestamptz completed_at "Optional"
+        timestamptz completed_at "Optional, releases resources early"
         timestamptz canceled_at "Optional"
         timestamptz created_at "Required, default now()"
     }

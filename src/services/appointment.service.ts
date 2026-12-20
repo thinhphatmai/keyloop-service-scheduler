@@ -4,6 +4,7 @@ import type { AppointmentInput } from '../lib/types/appointment.type.js'
 import {
   hasQualifiedTechnician,
   hasServiceBay,
+  hasVehicleConflict,
 } from '../models/appointment.model.js'
 import {
   findDealershipById,
@@ -94,6 +95,23 @@ export async function bookAppointment(
         422,
         `Bookings are accepted Monday to Saturday. For this service, start between ${window.earliest_start_time} and ${window.latest_start_time}.`,
         window,
+      )
+    }
+
+    // A vehicle can't have two appointments at once, at any dealership. This
+    // only gives an early, readable answer: two concurrent requests can both
+    // pass it, and the database constraint is what stops the second insert.
+    // The message says nothing about whose appointment it is.
+    const vehicle_is_booked = await hasVehicleConflict(
+      input.vehicle_license_plate,
+      input.scheduled_start_at,
+      scheduled_end_at,
+    )
+    if (vehicle_is_booked) {
+      throw new AppError(
+        'VEHICLE_ALREADY_BOOKED',
+        409,
+        'This vehicle already has an appointment at that time',
       )
     }
 

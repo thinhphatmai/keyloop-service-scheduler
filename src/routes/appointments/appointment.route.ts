@@ -45,6 +45,7 @@ appointmentRouter.post(
      #swagger.responses[403] = { description: 'The user is not a customer (FORBIDDEN)' }
      #swagger.responses[404] = { description: 'Unknown dealership or service type (DEALERSHIP_NOT_FOUND, SERVICE_TYPE_NOT_FOUND)' }
      #swagger.responses[503] = { description: 'Database is temporarily unavailable (DATABASE_UNAVAILABLE)' }
+     #swagger.responses[409] = { description: 'The vehicle already has an appointment at that time (VEHICLE_ALREADY_BOOKED)' }
      #swagger.responses[422] = { description: 'The dealership cannot perform this service (SERVICE_NOT_OFFERED), or the appointment does not fit in the opening hours (OUTSIDE_WORKING_HOURS)' }
      #swagger.responses[501] = { description: 'Booking is not available yet (NOT_IMPLEMENTED)' }
   */

@@ -22,3 +22,29 @@ export async function hasQualifiedTechnician(
 
   return technician !== null
 }
+
+// Any dealership counts: one vehicle cannot be in two places. The conditions
+// mirror the appointments_vehicle_no_overlap constraint.
+export async function hasVehicleConflict(
+  vehicle_license_plate: string,
+  scheduled_start_at: Date,
+  scheduled_end_at: Date,
+): Promise<boolean> {
+  const appointment = await getPrismaClient().appointment.findFirst({
+    where: {
+      vehicle_license_plate,
+      canceled_at: null,
+      // Half-open ranges: back-to-back appointments don't overlap.
+      scheduled_start_at: { lt: scheduled_end_at },
+      scheduled_end_at: { gt: scheduled_start_at },
+      // Completing early releases the vehicle.
+      OR: [
+        { completed_at: null },
+        { completed_at: { gt: scheduled_start_at } },
+      ],
+    },
+    select: { id: true },
+  })
+
+  return appointment !== null
+}

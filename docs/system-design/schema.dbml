@@ -94,6 +94,13 @@ Table appointments {
   canceled_at timestamptz [null, note: 'Canceled appointments release both resources and remain in history']
   created_at timestamptz [not null, default: `now()`]
 
+  Note: '''
+  No overlap per service bay, per technician and per vehicle plate among
+  non-canceled rows. An appointment is held over [scheduled_start_at, earlier of
+  scheduled_end_at and completed_at). Enforced by GiST exclusion constraints in
+  the SQL migrations; DBML cannot express them.
+  '''
+
   checks {
     `scheduled_end_at > scheduled_start_at` [name: 'appointments_scheduled_end_after_start']
   }

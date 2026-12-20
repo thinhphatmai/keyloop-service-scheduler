@@ -2,7 +2,7 @@ import { randomBytes, randomInt } from 'node:crypto'
 import { once } from 'node:events'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { app } from '../../../src/app.js'
 import { env } from '../../../src/config/env.js'
 import { getPrismaClient } from '../../../src/infra/prisma.js'
@@ -207,6 +207,123 @@ describe('POST /api/appointments access', () => {
           },
         },
       },
+    })
+  })
+
+  describe('when the vehicle already has an appointment', () => {
+    const plate = `51A${randomInt(10_000, 100_000)}`
+    const at = (time: string) => new Date(`${bookableDate()}T${time}:00+07:00`)
+    // The existing appointment is at another dealership than the request.
+    const other = { dealership: 0, bay: 0, technician: 0, user: 0 }
+
+    beforeAll(async () => {
+      const prisma = getPrismaClient()
+      const dealership = await prisma.dealership.create({
+        data: {
+          name: `Other ${suffix}`,
+          address: '2 Test Street',
+          zone_id: ids.zone,
+        },
+      })
+      other.dealership = dealership.id
+      const bay = await prisma.serviceBay.create({
+        data: { code: `OTHER-${suffix}`, dealership_id: dealership.id },
+      })
+      other.bay = bay.id
+      const user = await prisma.user.create({
+        data: {
+          full_name: 'Other technician',
+          phone_number: `09${String(randomInt(1_000_000_000_000)).padStart(12, '0')}`,
+          password_hash: 'unused',
+        },
+      })
+      other.user = user.id
+      const technician = await prisma.technician.create({
+        data: { user_id: user.id, dealership_id: dealership.id },
+      })
+      other.technician = technician.id
+    })
+
+    afterEach(async () => {
+      await getPrismaClient().appointment.deleteMany({
+        where: { dealership_id: other.dealership },
+      })
+    })
+
+    afterAll(async () => {
+      const prisma = getPrismaClient()
+      await prisma.technician.deleteMany({ where: { id: other.technician } })
+      await prisma.user.deleteMany({ where: { id: other.user } })
+      await prisma.serviceBay.deleteMany({ where: { id: other.bay } })
+      await prisma.dealership.deleteMany({ where: { id: other.dealership } })
+    })
+
+    // An appointment from 09:00 to 09:45.
+    async function bookExisting(
+      changes: { completed_at?: Date; canceled_at?: Date } = {},
+    ) {
+      const prisma = getPrismaClient()
+      const customer = await prisma.customer.findUniqueOrThrow({
+        where: { user_id: customer_user_id },
+      })
+      await prisma.appointment.create({
+        data: {
+          customer_id: customer.id,
+          vehicle_license_plate: plate,
+          service_type_id: ids.service_type,
+          dealership_id: other.dealership,
+          service_bay_id: other.bay,
+          technician_id: other.technician,
+          scheduled_start_at: at('09:00'),
+          scheduled_end_at: at('09:45'),
+          ...changes,
+        },
+      })
+    }
+
+    function request(time: string, vehicle_license_plate = plate) {
+      return post('customer', customer_user_id, {
+        vehicle_license_plate,
+        scheduled_start_time: time,
+      })
+    }
+
+    const conflict = {
+      status: 409,
+      body: { error: { code: 'VEHICLE_ALREADY_BOOKED' } },
+    }
+    // Booking still answers 501 once every check has passed.
+    const passed = { status: 501 }
+
+    it('rejects an overlapping time, however the plate is typed', async () => {
+      await bookExisting()
+      const retyped = `${plate.slice(0, 3).toLowerCase()}-${plate.slice(3)}`
+
+      await expect(request('09:30')).resolves.toMatchObject(conflict)
+      await expect(request('09:30', retyped)).resolves.toMatchObject(conflict)
+      // Starts before the existing one and runs one minute into it.
+      await expect(request('08:58')).resolves.toMatchObject(conflict)
+    })
+
+    it('allows back-to-back times and other vehicles', async () => {
+      await bookExisting()
+
+      await expect(request('09:45')).resolves.toMatchObject(passed)
+      await expect(request('08:57')).resolves.toMatchObject(passed)
+      await expect(request('09:30', '30A00001')).resolves.toMatchObject(passed)
+    })
+
+    it('frees the vehicle from the completion time', async () => {
+      await bookExisting({ completed_at: at('09:29') })
+
+      await expect(request('09:28')).resolves.toMatchObject(conflict)
+      await expect(request('09:29')).resolves.toMatchObject(passed)
+    })
+
+    it('ignores a canceled appointment', async () => {
+      await bookExisting({ canceled_at: new Date() })
+
+      await expect(request('09:30')).resolves.toMatchObject(passed)
     })
   })
 })

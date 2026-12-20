@@ -8,6 +8,7 @@ Backend implementation project for Scenario A of the Keyloop coding challenge. T
 - All dealerships use the same workshop hours, Monday to Saturday from 07:30 to 17:00 in Vietnam time. An appointment must fit entirely within those hours.
 - The system assigns a service bay and a technician from the selected dealership. The technician must be qualified for the requested service.
 - Two confirmed appointments may share a bay or technician when their time windows do not overlap. One appointment may start exactly when the previous one ends.
+- A vehicle cannot have overlapping appointments, at any dealership. An appointment completed early releases its bay, technician and vehicle from the completion time.
 - If the requested time cannot be booked, the system suggests the earliest available start after it at the same dealership, if one exists. A suggestion does not reserve resources.
 - In the planned cancellation flow, customers can cancel their own appointments before the scheduled start if service has not started. The canceled appointment stays in history and releases both resources.
 

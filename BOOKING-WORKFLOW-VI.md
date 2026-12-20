@@ -113,6 +113,8 @@ flowchart TD
 | Xử lý thế nào nếu khách không đến sau khi đã xác nhận lịch? | Đề xuất giữ khoang dịch vụ và kỹ thuật viên đến hết khung giờ đã đặt. Ghi nhận khách đã đến, đánh dấu *no-show* và giải phóng tài nguyên sớm là các hướng mở rộng. | Chưa chốt | Đề tập trung vào luồng đặt và xác nhận lịch. Ví dụ, nếu khách không đến lịch 09:00–09:45, hai tài nguyên vẫn được dành đến 09:45. |
 | Có theo dõi lúc bắt đầu và hoàn thành thực tế không? | Luồng đặt lịch chính giữ tài nguyên theo khung giờ đã đặt. Nếu còn thời gian, ghi `started_at` khi xe vào khoang và `completed_at` khi nhân viên xác nhận hoàn thành. Theo giả định, xe rời khoang ngay lúc hoàn thành và cả hai tài nguyên được giải phóng. | Tùy thời gian | Giữ nguyên khung giờ hẹn ban đầu. Ví dụ, lịch 09:00–09:45 hoàn thành lúc 09:30 có thể mở lại 15 phút còn dư. Nếu đến 09:50 xe vẫn đang được sửa thì khoang và kỹ thuật viên vẫn bận. |
 
+Ca quá giờ không chặn việc đặt lịch mới (đã chốt, xem `BOOKING-API-VI.md`, khối 4.6). Phần dưới đây là hướng mở rộng.
+
 Nếu triển khai theo dõi giờ thực tế, backend loại khoang và kỹ thuật viên đang phục vụ xe khỏi các lựa chọn cho lịch cần bắt đầu ngay, kể cả khi ca hiện tại đã quá giờ hẹn. Nếu ca quá giờ ảnh hưởng đến lịch đã xác nhận tiếp theo, đánh dấu lịch đó có nguy cơ trễ. Cách đổi tài nguyên tự động vẫn để mở.
 
 ### Kiểm thử ưu tiên cho luồng khách hàng tự đặt

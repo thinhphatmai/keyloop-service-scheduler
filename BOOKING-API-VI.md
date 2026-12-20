@@ -189,6 +189,45 @@ Tình huống: lịch đã lưu nhưng client không nhận được phản hồ
 - Đề xuất khi làm: coi là request lặp khi cùng khách, biển số, dịch vụ, đại lý, giờ bắt đầu và lịch chưa huỷ, trả `200` kèm lịch cũ. Kiểm tra ngay sau bước định dạng. Hai request giống hệt đến cùng lúc thì request bị database chặn tìm lại và trả cùng lịch.
 - Mở rộng hơn: header `Idempotency-Key` với bảng lưu response.
 
+### Khối 4.6: xe đã có lịch chồng giờ chưa? (đã chốt)
+
+- 4.6 chỉ xét **một xe** (theo biển số đã chuẩn hoá), ở mọi đại lý, mọi khách. Khoang và kỹ thuật viên xét ở 4.7.
+- Lịch chưa huỷ chiếm chỗ từ `scheduled_start_at` đến giờ sớm hơn giữa `scheduled_end_at` và `completed_at`, khoảng `[)`: lịch nối tiếp được nhận.
+- `completed_at` được hỗ trợ ngay. `started_at` và API để kỹ thuật viên bấm bắt đầu, hoàn thành **làm sau**.
+- Ca trước quá giờ mà chưa xong vẫn cho đặt lịch sau. Giới hạn đã biết: lịch sau có thể bị trễ.
+- Trùng thì trả `409 VEHICLE_ALREADY_BOOKED`, không tiết lộ lịch của ai.
+- Kiểm tra ở service để báo lỗi sớm; ràng buộc database mới chặn được request đồng thời.
+
+Ví dụ với lịch cũ 09:00–09:45:
+
+| Đặt mới | Tình huống | Kết quả |
+|---|---|---|
+| 09:30 | Chưa hoàn thành | Chặn |
+| 09:30 | Hoàn thành lúc 09:29 | Nhận |
+| 09:52 | 09:50 vẫn chưa xong | Nhận |
+
+### Chờ thảo luận ở 4.7: khoang, kỹ thuật viên đang làm quá giờ
+
+**Chưa chốt.** Ghi lại để lấy làm ví dụ khi thảo luận.
+
+**Vấn đề.** Hệ thống không tự biết ca cũ đã xong chưa. Theo cách tính hiện tại, sau `scheduled_end_at` thì khoang và kỹ thuật viên được coi là rảnh, dù ngoài đời có thể còn bận. Khi chọn ngẫu nhiên, khách khác có thể được xếp đúng vào khoang xe cũ đang nằm.
+
+**Đề xuất nhận biết đang trễ** (đủ cả ba): có `started_at`, chưa có `completed_at`, đã quá `scheduled_end_at`.
+
+- Không được dùng quy tắc "quá giờ mà chưa có `completed_at`" không kèm `started_at`: chưa có API nào ghi `completed_at`, nên mọi lịch đã qua giờ sẽ giữ khoang và kỹ thuật viên mãi.
+- Khi chưa có API ghi `started_at`, quy tắc ba điều kiện không lịch nào thoả, nên không chặn nhầm.
+
+**Câu hỏi: khoang đang trễ bị loại cho lịch bắt đầu trong bao lâu?** Ví dụ bây giờ 09:20, khoang 1 đáng lẽ xong lúc 09:00:
+
+| Khách đặt lúc | Xếp vào khoang 1? |
+|---|---|
+| 09:22 | Không, xe cũ còn ở đó |
+| 09:45 | Rủi ro |
+| 15:30 | Được |
+| Ngày mai | Được |
+
+**Đề xuất:** 1 giờ tính từ hiện tại (phương án khác: 30 phút). Lịch bắt đầu trước 10:20 không xếp vào khoang hay kỹ thuật viên đang trễ, từ 10:20 thì bình thường. Còn khoang, người khác rảnh thì khách vẫn đặt được. Con số là giả định, chưa có số liệu.
+
 ### Thứ tự kiểm tra (đã chốt)
 
 Định dạng → giờ quá khứ → `id` tồn tại → đại lý có cung cấp dịch vụ → giờ làm việc → xe trùng lịch → tài nguyên trống.
@@ -234,7 +273,7 @@ Mỗi khối có comment nói làm gì và vì sao. Model viết trong `src/mode
 Database mất kết nối thì `503`.
 
 ### Bước 5. Lưu lịch và thử lại
-- Migration mới, chỉ thêm `appointments_vehicle_no_overlap` (`EXCLUDE USING gist` theo `vehicle_license_plate` và `tstzrange(..., '[)')`, `WHERE canceled_at IS NULL`). Database dev do người dùng chạy `migrate deploy`.
+- Migration ràng buộc trùng giờ đã chuyển lên khối 4.6 (mục 5b).
 - Thử trên database test xem Prisma báo lỗi exclusion qua adapter `pg` ra sao (**chưa kiểm chứng**) trước khi viết logic thử lại.
 - Trùng khoang, kỹ thuật viên hoặc deadlock: tìm lại, chọn lại, thử đúng một lần. Trùng xe: không thử lại.
 - Response theo mục 3.1.
@@ -245,10 +284,66 @@ Database mất kết nối thì `503`.
 - Rate limit 10 request / 15 phút theo khách hàng, sau `validateDto`. `createRateLimiter` cần thêm cách chọn khoá.
 - Swagger (ghi rõ giờ `Asia/Ho_Chi_Minh` và mọi mã lỗi), `README.md`, bản thiết kế hệ thống.
 
+## 5b. Quá trình hiện thực khối 4.6 (từ migration đến endpoint)
+
+Làm lần lượt, dừng để review sau mỗi phần.
+
+### Phần 1. Migration
+- [x] Một migration mới, không sửa migration cũ.
+- [x] Xoá và tạo lại `appointments_service_bay_no_overlap`, `appointments_technician_no_overlap` theo cách tính mới.
+- [x] Thêm `appointments_vehicle_no_overlap`.
+- [x] Migration kiểm tra lịch đang có và dừng kèm số cặp vi phạm.
+- [x] Ghi chú vào bản thiết kế hệ thống, DBML, ERD, `schema.prisma`.
+- [x] Chạy trên database test.
+- [x] Database dev: người dùng chạy `migrate deploy`.
+- [x] Chèn thử lịch chồng nhau cho cả ba ràng buộc, và một lịch sau khi lịch cũ hoàn thành sớm.
+
+```sql
+tstzrange(
+  "scheduled_start_at",
+  GREATEST("scheduled_start_at", LEAST("scheduled_end_at", "completed_at")),
+  '[)'
+) WITH &&
+```
+
+`LEAST` bỏ qua giá trị trống. `GREATEST` tránh khoảng ngược khi `completed_at` sớm hơn giờ bắt đầu.
+
+### Phần 2. Model
+- [x] `hasVehicleConflict(...)` trong `src/models/appointment.model.ts`.
+
+```ts
+where: {
+  vehicle_license_plate,
+  canceled_at: null,
+  scheduled_start_at: { lt: scheduled_end_at },
+  scheduled_end_at: { gt: scheduled_start_at },
+  OR: [{ completed_at: null }, { completed_at: { gt: scheduled_start_at } }],
+}
+```
+
+### Phần 3. Service và endpoint
+- [x] Gọi sau kiểm tra giờ làm việc; trùng thì `409 VEHICLE_ALREADY_BOOKED`, message `This vehicle already has an appointment at that time`. Có comment.
+- [x] Thêm mã `409` vào Swagger.
+
+### Phần 4. Kiểm thử
+- [x] Integration test: chồng giờ, nối tiếp, biển số gõ kiểu khác, đại lý khác, hoàn thành sớm, đã huỷ.
+- [x] Typecheck, build, `npm test`, unit, integration.
+
+### Nhật ký
+| Phần | Trạng thái | Kết quả kiểm chứng |
+|---|---|---|
+| 1. Migration | Xong trên database test | `20261220120000_release_completed_and_block_vehicle_overlap`. Trùng khoang, kỹ thuật viên, xe đều bị chặn; nối tiếp và sau khi hoàn thành sớm được nhận; `completed_at` trước giờ bắt đầu không lỗi. Kiểm tra dữ liệu báo đúng 1 cặp trùng xe khi cố ý tạo. Integration 26/26 |
+| 2. Model | Xong | `hasVehicleConflict` trong `appointment.model.ts` |
+| 3. Service và endpoint | Xong | `409 VEHICLE_ALREADY_BOOKED`, có trong Swagger |
+| 4. Kiểm thử | Xong | Integration 30/30: chồng giờ, biển số gõ kiểu khác, đại lý khác, nối tiếp, xe khác, hoàn thành sớm, đã huỷ. Unit 108/108, `npm test` 7/7 |
+
+Request đồng thời do ràng buộc database chặn; đổi lỗi đó thành `409` làm ở bước 5 cùng với lưu lịch.
+
 ## 6. Mở rộng sau khi bản cơ bản hoàn thành (đã chốt)
 
 - `409 SLOT_UNAVAILABLE`: gợi ý giờ gần nhất còn trống (`details.suggested_start_at`). Đây là quy tắc đã chốt trong `BOOKING-WORKFLOW-VI.md`, chỉ lùi thời điểm làm, không bỏ.
 - `422 OUTSIDE_WORKING_HOURS`: gợi ý giờ gần nhất còn trống.
 - Log mỗi lần đặt lịch (mục 4b, câu 8).
 - Idempotency cho request đặt lịch (mục 4b).
+- API để kỹ thuật viên bắt đầu và hoàn thành lịch; cảnh báo lịch kế tiếp có nguy cơ trễ.
 - Rate limit đặt lịch (mục 4b, câu 7), ngay khi luồng đặt chạy được.

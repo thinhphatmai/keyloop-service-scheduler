@@ -8,9 +8,9 @@ datasource db {
   provider = "postgresql"
 }
 
-// The initial SQL migration must preserve GENERATED ALWAYS AS IDENTITY,
-// DBML check constraints, the normalized service name index, and the
-// two exclusion constraints for overlapping appointments that aren't canceled.
+// The SQL migrations must preserve GENERATED ALWAYS AS IDENTITY, DBML check
+// constraints, the normalized service name index, and the three exclusion
+// constraints on appointments (see the model below).
 
 enum TechnicianLevel {
   junior
@@ -116,6 +116,10 @@ model TechnicianServiceType {
   @@map("technician_service_types")
 }
 
+// Prisma can't express these, so they live only in the SQL migrations. Among
+// appointments that aren't canceled, no two may overlap for the same service
+// bay, technician or vehicle plate. Each is held over
+// [scheduled_start_at, earlier of scheduled_end_at and completed_at).
 model Appointment {
   id                    Int         @id @default(autoincrement())
   customer_id           Int
