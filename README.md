@@ -114,9 +114,18 @@ Access tokens are HS256 JWTs carrying the user ID and roles. There is no refresh
 
 Send the token in an `Authorization: Bearer <token>` header. `GET /api/auth/me` returns the `user_id` and `roles` from the token. A missing, invalid, or expired token returns HTTP 401. In Swagger UI, use **Authorize** to set the token.
 
+### Dealerships and service types
+
+Use the public catalog endpoints to look up dealership and service type IDs. `GET /api/dealerships` returns `id`, `name`, `address`, and `zone` (`id`, `name`). `GET /api/service-types` returns `id`, `name`, and `duration_minutes`. Both return HTTP 200 with a `data` array sorted by `id` in ascending order, including an empty array when the catalog has no entries. If PostgreSQL is unavailable, both return HTTP 503 `DATABASE_UNAVAILABLE`.
+
+The two endpoints share a limit of 45 requests per minute per client IP. A booking screen needs two requests, so this allows about 22 screen loads a minute from one shared network; it is an assumption to revisit with real traffic data. Above the limit they return HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The counter is kept in memory, so it resets on restart and is not shared between instances.
+
 ### Try it with cURL
 
 ```sh
+curl -sS http://localhost:3000/api/dealerships
+curl -sS http://localhost:3000/api/service-types
+
 curl -sS -X POST http://localhost:3000/api/auth/register \
   -H 'Content-Type: application/json' \
   -d '{"full_name":"Demo Customer","phone_number":"0900000001","password":"demo pass","confirm_password":"demo pass"}'
@@ -155,4 +164,4 @@ Swagger Autogen reads route annotations and writes `src/generated/swagger.json`.
 
 ## Project status
 
-The API includes a health endpoint, customer registration, login, bearer-token and role middlewares, `GET /api/auth/me`, Swagger UI, PostgreSQL migrations, and unit and integration tests for authentication. Booking endpoints, booking tests, and the AI collaboration narrative are planned.
+The API includes a health endpoint, customer registration, login, bearer-token and role middlewares, `GET /api/auth/me`, public dealership and service type catalogs, Swagger UI, and PostgreSQL migrations. Authentication has unit and integration tests, and the catalog endpoints have unit and integration tests. Booking endpoints, booking tests, and the AI collaboration narrative are planned.
