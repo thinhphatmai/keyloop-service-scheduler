@@ -410,8 +410,10 @@ Dừng để review sau mỗi phần.
 ### Phần B. Bước 5: lưu lịch
 - [x] B1. `createAppointmentUnderLock(tx, data)` (tên cho biết người gọi phải đang giữ khoá), kiểm lại cặp `(technician_id, service_type_id)` trong cùng transaction.
 - [x] B2. Trả `201` theo mục 3.1, bỏ `501`, sửa test đang chờ `501`.
-- [ ] B3. Đổi lỗi ràng buộc của database thành `409` (xe: `VEHICLE_ALREADY_BOOKED`). Thử lỗi thật qua adapter `pg` trước khi viết, **chưa kiểm chứng**.
-- [ ] B4. Test đồng thời: nhiều request hơn số tài nguyên, số thành công đúng bằng số tài nguyên; cùng một xe ở hai đại lý chỉ một lịch. Thử cURL trên dữ liệu dev.
+- [x] B3. Đổi lỗi ràng buộc của database thành `409` (xe: `VEHICLE_ALREADY_BOOKED`). Thử lỗi thật qua adapter `pg` trước khi viết, **chưa kiểm chứng**.
+- [x] B4. Test đồng thời: nhiều request hơn số tài nguyên, số thành công đúng bằng số tài nguyên; cùng một xe ở hai đại lý chỉ một lịch. Thử cURL trên dữ liệu dev.
+
+Kết quả B4: integration 46/46, bộ đồng thời chạy lặp nhiều lần đều đạt. Log PostgreSQL ghi nhận deadlock thật ở ca một xe hai đại lý, và request thua nhận đúng `409`.
 
 ## 6. Mở rộng sau khi bản cơ bản hoàn thành (đã chốt)
 

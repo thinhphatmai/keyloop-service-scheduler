@@ -8,6 +8,7 @@ import {
   createAppointmentUnderLock,
   findBays,
   findQualifiedTechnicians,
+  getBookingConflict,
   hasQualifiedTechnician,
   hasServiceBay,
   hasVehicleConflict,
@@ -229,6 +230,24 @@ export async function bookAppointment(
       scheduled_end_at: toWorkshopIso(scheduled_end_at),
     }
   } catch (error) {
+    // The database refused the insert: something was booked that the checks
+    // could not see. The transaction has already rolled back.
+    const conflict = getBookingConflict(error)
+    if (conflict === 'vehicle') {
+      throw new AppError(
+        'VEHICLE_ALREADY_BOOKED',
+        409,
+        'This vehicle already has an appointment at that time',
+      )
+    }
+    if (conflict === 'resource') {
+      throw new AppError(
+        'SLOT_UNAVAILABLE',
+        409,
+        'No service bay or technician is available at that time',
+      )
+    }
+
     // The AppErrors thrown above pass through unchanged.
     // P2028: the transaction ran out of time, usually waiting for the lock.
     const timed_out =

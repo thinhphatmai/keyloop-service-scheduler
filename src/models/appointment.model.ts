@@ -1,4 +1,4 @@
-import type { Prisma } from '../infra/prisma-client/client.js'
+import { Prisma } from '../infra/prisma-client/client.js'
 import { getPrismaClient } from '../infra/prisma.js'
 
 // These two answer whether the dealership can ever do the job. Whether someone
@@ -146,4 +146,27 @@ export async function createAppointmentUnderLock(
   if (!skill) return null
 
   return tx.appointment.create({ data, select: { id: true } })
+}
+
+// Names what an insert collided with, or null when the error is something else.
+// The pg driver adapter only puts the constraint name in the message.
+export function getBookingConflict(
+  error: unknown,
+): 'vehicle' | 'resource' | null {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return null
+
+  const cause = (
+    error.meta?.driverAdapterError as
+      | { cause?: { originalCode?: string; originalMessage?: string } }
+      | undefined
+  )?.cause
+
+  // Bays and technicians are serialized by the dealership lock, so a deadlock
+  // can only come from one vehicle being booked at two dealerships at once.
+  if (cause?.originalCode === '40P01') return 'vehicle'
+  if (cause?.originalCode !== '23P01') return null
+
+  return cause.originalMessage?.includes('appointments_vehicle_no_overlap')
+    ? 'vehicle'
+    : 'resource'
 }

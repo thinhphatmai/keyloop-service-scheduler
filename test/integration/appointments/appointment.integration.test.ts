@@ -13,6 +13,7 @@ import {
 } from 'vitest'
 import { app } from '../../../src/app.js'
 import { env } from '../../../src/config/env.js'
+import type { Prisma } from '../../../src/infra/prisma-client/client.js'
 import { getPrismaClient } from '../../../src/infra/prisma.js'
 import type { UserRole } from '../../../src/lib/types/auth.type.js'
 import { signAccessToken } from '../../../src/lib/utils/token.js'
@@ -314,8 +315,8 @@ describe('POST /api/appointments access', () => {
     // An appointment from 09:00 to 09:45.
     async function bookExisting(
       changes: { completed_at?: Date; canceled_at?: Date } = {},
+      prisma: Prisma.TransactionClient = getPrismaClient(),
     ) {
-      const prisma = getPrismaClient()
       const customer = await prisma.customer.findUniqueOrThrow({
         where: { user_id: customer_user_id },
       })
@@ -370,6 +371,28 @@ describe('POST /api/appointments access', () => {
 
       await expect(request('09:28')).resolves.toMatchObject(conflict)
       await expect(request('09:29')).resolves.toMatchObject(passed)
+    })
+
+    // The row stays uncommitted while the request checks, so only the database
+    // constraint can catch it, as with a booking at another dealership.
+    it('answers 409 when the database finds the overlap first', async () => {
+      let release = () => {}
+      let inserted = () => {}
+      const released = new Promise<void>((resolve) => (release = resolve))
+      const saved = new Promise<void>((resolve) => (inserted = resolve))
+      const transaction = getPrismaClient().$transaction(async (tx) => {
+        await bookExisting({}, tx)
+        inserted()
+        await released
+      })
+      await saved
+
+      const response = request('09:30')
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      release()
+      await transaction
+
+      await expect(response).resolves.toMatchObject(conflict)
     })
 
     it('ignores a canceled appointment', async () => {
