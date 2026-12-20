@@ -1,3 +1,4 @@
+import type { Prisma } from '../infra/prisma-client/client.js'
 import { getPrismaClient } from '../infra/prisma.js'
 
 // These two answer whether the dealership can ever do the job. Whether someone
@@ -26,11 +27,12 @@ export async function hasQualifiedTechnician(
 // Any dealership counts: one vehicle cannot be in two places. The conditions
 // mirror the appointments_vehicle_no_overlap constraint.
 export async function hasVehicleConflict(
+  tx: Prisma.TransactionClient,
   vehicle_license_plate: string,
   scheduled_start_at: Date,
   scheduled_end_at: Date,
 ): Promise<boolean> {
-  const appointment = await getPrismaClient().appointment.findFirst({
+  const appointment = await tx.appointment.findFirst({
     where: {
       vehicle_license_plate,
       canceled_at: null,
@@ -71,8 +73,13 @@ function possiblyBlocking(start: Date, end: Date) {
   }
 }
 
-export function findBays(dealership_id: number, start: Date, end: Date) {
-  return getPrismaClient().serviceBay.findMany({
+export function findBays(
+  tx: Prisma.TransactionClient,
+  dealership_id: number,
+  start: Date,
+  end: Date,
+) {
+  return tx.serviceBay.findMany({
     where: { dealership_id },
     select: {
       id: true,
@@ -84,12 +91,13 @@ export function findBays(dealership_id: number, start: Date, end: Date) {
 
 // Technicians at the dealership who can perform the service, free or not.
 export function findQualifiedTechnicians(
+  tx: Prisma.TransactionClient,
   dealership_id: number,
   service_type_id: number,
   start: Date,
   end: Date,
 ) {
-  return getPrismaClient().technician.findMany({
+  return tx.technician.findMany({
     where: { dealership_id, service_types: { some: { service_type_id } } },
     select: {
       id: true,
@@ -98,4 +106,13 @@ export function findQualifiedTechnicians(
       appointments: possiblyBlocking(start, end),
     },
   })
+}
+
+// Takes the write lock for one dealership until the transaction ends. Bookings
+// there wait their turn, so what they read is still true when they insert.
+export async function lockDealership(
+  tx: Prisma.TransactionClient,
+  dealership_id: number,
+): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${dealership_id})`
 }

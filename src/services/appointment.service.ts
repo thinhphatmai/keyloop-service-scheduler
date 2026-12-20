@@ -1,4 +1,5 @@
-import { isDatabaseUnavailable } from '../infra/prisma.js'
+import { Prisma } from '../infra/prisma-client/client.js'
+import { getPrismaClient, isDatabaseUnavailable } from '../infra/prisma.js'
 import { AppError } from '../lib/types/app-error.type.js'
 import type { AppointmentInput } from '../lib/types/appointment.type.js'
 import { isFree } from '../lib/utils/occupancy.js'
@@ -9,6 +10,7 @@ import {
   hasQualifiedTechnician,
   hasServiceBay,
   hasVehicleConflict,
+  lockDealership,
 } from '../models/appointment.model.js'
 import {
   findDealershipById,
@@ -102,64 +104,86 @@ export async function bookAppointment(
       )
     }
 
-    // A vehicle can't have two appointments at once, at any dealership. This
-    // only gives an early, readable answer: two concurrent requests can both
-    // pass it, and the database constraint is what stops the second insert.
-    // The message says nothing about whose appointment it is.
-    const vehicle_is_booked = await hasVehicleConflict(
-      input.vehicle_license_plate,
-      input.scheduled_start_at,
-      scheduled_end_at,
+    // Everything that depends on other bookings runs under the dealership's
+    // write lock, taken before reading, so it stays true until we commit. The
+    // checks above don't depend on other bookings and stay outside.
+    const { bay, technician } = await getPrismaClient().$transaction(
+      async (tx) => {
+        await lockDealership(tx, dealership.id)
+
+        // A vehicle can't have two appointments at once, at any dealership. The
+        // lock is per dealership, so requests at two dealerships can both pass
+        // here and the database constraint stops the second insert.
+        // The message says nothing about whose appointment it is.
+        const vehicle_is_booked = await hasVehicleConflict(
+          tx,
+          input.vehicle_license_plate,
+          input.scheduled_start_at,
+          scheduled_end_at,
+        )
+        if (vehicle_is_booked) {
+          throw new AppError(
+            'VEHICLE_ALREADY_BOOKED',
+            409,
+            'This vehicle already has an appointment at that time',
+          )
+        }
+
+        const now = new Date()
+        // One after the other: a transaction has a single connection.
+        const bays = await findBays(
+          tx,
+          dealership.id,
+          input.scheduled_start_at,
+          scheduled_end_at,
+        )
+        const technicians = await findQualifiedTechnicians(
+          tx,
+          dealership.id,
+          service_type.id,
+          input.scheduled_start_at,
+          scheduled_end_at,
+        )
+
+        // Keep those with nothing in the way, counting jobs that are running late.
+        const free_bays = bays.filter((bay) =>
+          isFree(
+            bay.appointments,
+            input.scheduled_start_at,
+            scheduled_end_at,
+            now,
+          ),
+        )
+        const free_technicians = technicians.filter((technician) =>
+          isFree(
+            technician.appointments,
+            input.scheduled_start_at,
+            scheduled_end_at,
+            now,
+          ),
+        )
+
+        // Say which one is missing; the customer needs another time either way.
+        const missing = [
+          free_bays.length === 0 && 'service bay',
+          free_technicians.length === 0 && 'technician',
+        ].filter(Boolean)
+        if (missing.length > 0) {
+          throw new AppError(
+            'SLOT_UNAVAILABLE',
+            409,
+            `No ${missing.join(' or ')} is available at that time`,
+          )
+        }
+
+        // Chosen at random so that concurrent requests spread out instead of all
+        // taking the same bay and technician.
+        const bay = pickRandom(free_bays)
+        const technician = pickRandom(free_technicians)
+
+        return { bay, technician }
+      },
     )
-    if (vehicle_is_booked) {
-      throw new AppError(
-        'VEHICLE_ALREADY_BOOKED',
-        409,
-        'This vehicle already has an appointment at that time',
-      )
-    }
-
-    const now = new Date()
-    const [bays, technicians] = await Promise.all([
-      findBays(dealership.id, input.scheduled_start_at, scheduled_end_at),
-      findQualifiedTechnicians(
-        dealership.id,
-        service_type.id,
-        input.scheduled_start_at,
-        scheduled_end_at,
-      ),
-    ])
-
-    // Keep those with nothing in the way, counting jobs that are running late.
-    const free_bays = bays.filter((bay) =>
-      isFree(bay.appointments, input.scheduled_start_at, scheduled_end_at, now),
-    )
-    const free_technicians = technicians.filter((technician) =>
-      isFree(
-        technician.appointments,
-        input.scheduled_start_at,
-        scheduled_end_at,
-        now,
-      ),
-    )
-
-    // Say which one is missing; the customer needs another time either way.
-    const missing = [
-      free_bays.length === 0 && 'service bay',
-      free_technicians.length === 0 && 'technician',
-    ].filter(Boolean)
-    if (missing.length > 0) {
-      throw new AppError(
-        'SLOT_UNAVAILABLE',
-        409,
-        `No ${missing.join(' or ')} is available at that time`,
-      )
-    }
-
-    // Chosen at random so that concurrent requests spread out instead of all
-    // taking the same bay and technician.
-    const bay = pickRandom(free_bays)
-    const technician = pickRandom(free_technicians)
 
     throw new AppError(
       'NOT_IMPLEMENTED',
@@ -168,7 +192,11 @@ export async function bookAppointment(
     )
   } catch (error) {
     // The AppErrors thrown above pass through unchanged.
-    if (isDatabaseUnavailable(error)) {
+    // P2028: the transaction ran out of time, usually waiting for the lock.
+    const timed_out =
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2028'
+    if (timed_out || isDatabaseUnavailable(error)) {
       throw new AppError(
         'DATABASE_UNAVAILABLE',
         503,

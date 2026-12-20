@@ -13,7 +13,7 @@ Quy tắc nghiệp vụ gốc nằm trong `BOOKING-WORKFLOW-VI.md`.
 3. Kiểm tra giờ làm việc: 07:30–17:00, thứ Hai đến thứ Bảy, giờ `Asia/Ho_Chi_Minh`.
 4. Tìm khoang trống và kỹ thuật viên đủ chuyên môn còn rảnh.
 5. Chọn ngẫu nhiên, xác suất đều, một khoang và một kỹ thuật viên trong số đang rảnh (đã chốt, thay quy tắc ít phút nhất).
-6. Lưu lịch. Nếu tài nguyên vừa bị người khác giành thì thử lại một lần.
+6. Lưu lịch. Bước 4–6 chạy trong khoá theo đại lý, nên không cần thử lại (mục 5d).
 7. Vẫn không được thì báo giờ không khả dụng. Giờ gợi ý làm sau (mục 6).
 
 Bước 4 chỉ để chọn tài nguyên. Việc chống đặt trùng do hai ràng buộc exclusion trong database đảm nhiệm, vì hai request đồng thời có thể cùng thấy một khoang đang trống.
@@ -390,6 +390,28 @@ Giới hạn đã biết:
 - Hai request có thể cùng thấy một khoang trống. Ràng buộc database chặn, và việc chọn lại làm ở bước 5.
 
 **Khối 4.8 (xong):** `pickRandom` trong `src/lib/utils/random.ts`, dùng `crypto.randomInt`, chọn một khoang và một kỹ thuật viên trong danh sách rảnh.
+
+## 5d. Khoá theo đại lý, rồi bước 5 lưu lịch
+
+### Quyết định (đã chốt)
+- Đoạn từ kiểm tra lịch đến lưu (4.6, 4.7, 4.8, lưu) chạy trong một transaction, đầu transaction lấy khoá ghi `pg_advisory_xact_lock(dealership_id)`. Các kiểm tra 4.1–4.5 ở ngoài khoá.
+- Khoá trước khi đọc, nên hai request cùng đại lý không giành nhau. **Bỏ "thử lại một lần".**
+- Ba ràng buộc database giữ nguyên: chặn một xe đặt cùng lúc ở hai đại lý, và mọi lần ghi không qua service.
+- Hàm model chạy trong khoá nhận `tx` **bắt buộc, ở vị trí đầu**.
+- Chưa làm (tối ưu sau): khoá đọc, kiểm tra trước ngoài khoá.
+
+### Phần A. Chỉnh phần đã làm (4.6–4.8), chưa lưu gì
+Dừng để review sau mỗi phần.
+- [x] A1. `lockDealership(tx, dealership_id)` trong `appointment.model.ts`. Đã thử trên database test: cùng đại lý phải đợi, đại lý khác không.
+- [x] A2. `hasVehicleConflict`, `findBays`, `findQualifiedTechnicians` nhận `tx` ở đầu.
+- [x] A3. Service: bọc 4.6–4.8 trong transaction, lấy khoá trước. Vẫn trả `501`. Lỗi hết thời gian chờ transaction của Prisma (mặc định chờ kết nối 2 giây, chạy 5 giây) phải thành `503`, không phải `500`; kiểm tra mã lỗi thật.
+- [x] A4. Kiểm thử: các test cũ vẫn đạt; thêm test giữ khoá từ ngoài và xác nhận request phải đợi.
+
+### Phần B. Bước 5: lưu lịch
+- [ ] B1. `createAppointmentUnderLock(tx, data)` (tên cho biết người gọi phải đang giữ khoá), kiểm lại cặp `(technician_id, service_type_id)` trong cùng transaction.
+- [ ] B2. Trả `201` theo mục 3.1, bỏ `501`, sửa test đang chờ `501`.
+- [ ] B3. Đổi lỗi ràng buộc của database thành `409` (xe: `VEHICLE_ALREADY_BOOKED`). Thử lỗi thật qua adapter `pg` trước khi viết, **chưa kiểm chứng**.
+- [ ] B4. Test đồng thời: nhiều request hơn số tài nguyên, số thành công đúng bằng số tài nguyên; cùng một xe ở hai đại lý chỉ một lịch. Thử cURL trên dữ liệu dev.
 
 ## 6. Mở rộng sau khi bản cơ bản hoàn thành (đã chốt)
 

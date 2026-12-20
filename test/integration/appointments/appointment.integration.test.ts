@@ -16,6 +16,7 @@ import { env } from '../../../src/config/env.js'
 import { getPrismaClient } from '../../../src/infra/prisma.js'
 import type { UserRole } from '../../../src/lib/types/auth.type.js'
 import { signAccessToken } from '../../../src/lib/utils/token.js'
+import { lockDealership } from '../../../src/models/appointment.model.js'
 
 // A month ahead, moved off Sunday, so that the date stays bookable over time.
 function bookableDate() {
@@ -157,7 +158,7 @@ describe('POST /api/appointments access', () => {
         scheduled_start_time: '09:00',
         ...overrides,
       }),
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(10_000),
     })
     return { status: response.status, body: await response.json() }
   }
@@ -497,5 +498,83 @@ describe('POST /api/appointments access', () => {
 
       await expect(request(monday, '09:15')).resolves.toMatchObject(passed)
     })
+  })
+
+  describe('the dealership lock', () => {
+    const sleep = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms))
+
+    // Holds the lock in a separate transaction until release() is called.
+    async function holdLock(dealership_id: number) {
+      let release = () => {}
+      let locked = () => {}
+      const released = new Promise<void>((resolve) => (release = resolve))
+      const acquired = new Promise<void>((resolve) => (locked = resolve))
+      const transaction = getPrismaClient().$transaction(
+        async (tx) => {
+          await lockDealership(tx, dealership_id)
+          locked()
+          await released
+        },
+        { timeout: 20_000 },
+      )
+      await acquired
+
+      return async () => {
+        release()
+        await transaction
+      }
+    }
+
+    it('makes a booking wait until the lock is free', async () => {
+      const release = await holdLock(ids.dealership)
+      let answered = false
+      const request = post('customer').then((response) => {
+        answered = true
+        return response
+      })
+
+      try {
+        await sleep(500)
+        expect(answered).toBe(false)
+      } finally {
+        await release()
+      }
+      await expect(request).resolves.toMatchObject({ status: 501 })
+    })
+
+    it('does not hold up another dealership, or a request that fails early', async () => {
+      const release_other = await holdLock(missing_user_id)
+      try {
+        await expect(post('customer')).resolves.toMatchObject({ status: 501 })
+      } finally {
+        await release_other()
+      }
+
+      const release = await holdLock(ids.dealership)
+      try {
+        await expect(
+          post('customer', customer_user_id, { scheduled_start_time: '06:00' }),
+        ).resolves.toMatchObject({ status: 422 })
+      } finally {
+        await release()
+      }
+    })
+
+    it('answers 503 when the wait outlasts the transaction', async () => {
+      const release = await holdLock(ids.dealership)
+      const request = post('customer')
+      try {
+        // Longer than Prisma's default transaction timeout of 5 seconds.
+        await sleep(5_500)
+      } finally {
+        await release()
+      }
+
+      await expect(request).resolves.toMatchObject({
+        status: 503,
+        body: { error: { code: 'DATABASE_UNAVAILABLE' } },
+      })
+    }, 15_000)
   })
 })

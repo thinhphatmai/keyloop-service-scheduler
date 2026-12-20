@@ -88,10 +88,8 @@ flowchart TD
     D -->|Có| E["Hệ thống lưu khung giờ hẹn cùng khoang, kỹ thuật viên, khách hàng và xe"]
     E --> H{"Kết quả lưu lịch"}
     H -->|Thành công| F["Hệ thống xác nhận lịch hẹn cho người dùng"]
-    H -->|Xung đột tài nguyên| I["Thử phân bổ lại một lần cho cùng khung giờ"]
-    I -->|Lưu thành công| F
-    I -->|Vẫn không đặt được| G["Báo giờ không khả dụng và gợi ý giờ gần nhất nếu có"]
-    D -->|Không| G
+    H -->|Xung đột tài nguyên| G
+    D -->|Không| G["Báo giờ không khả dụng và gợi ý giờ gần nhất nếu có"]
 ```
 
 ## Câu hỏi và quyết định nghiệp vụ
@@ -107,7 +105,7 @@ flowchart TD
 | Dùng lịch làm việc chung hay riêng cho từng đại lý? | Tất cả đại lý mở xưởng từ 07:30 đến 17:00, thứ Hai đến thứ Bảy, và nghỉ Chủ nhật. | Đã chốt | Lịch chung tập trung công sức vào kiểm tra tài nguyên và các ca sát giờ đóng cửa. |
 | Có cần phân loại khoang theo dịch vụ không? | Dùng khoang đa năng. Mọi khoang tại đại lý đã chọn đều hỗ trợ các dịch vụ trong danh mục mẫu. Nếu bổ sung dịch vụ cần thiết bị chuyên dụng, có thể khai báo những dịch vụ mà mỗi khoang hỗ trợ. | Đã chốt | Đề yêu cầu kiểm tra khoang còn rảnh và để mở việc phân loại khoang. Giả định này giúp dành thời gian kiểm thử hai yêu cầu cùng tranh một khoang hoặc một kỹ thuật viên. |
 | Chọn ai khi có nhiều kỹ thuật viên đủ điều kiện? | Chọn ngẫu nhiên, xác suất đều, trong số kỹ thuật viên đủ chuyên môn và rảnh suốt khung giờ. Khoang trống cũng chọn như vậy. | Đã chốt | Thay quy tắc cũ (ít phút được xếp nhất, rồi lâu chưa được phân công). Khi nhiều request đến cùng lúc, quy tắc cố định khiến tất cả chọn cùng một người và dễ trùng; chọn ngẫu nhiên phân tán lựa chọn và không cần truy vấn thống kê. Đổi lại, khối lượng việc không được chia đều có chủ đích. Ràng buộc trong database và một lần thử lại vẫn giữ. |
-| Xử lý thế nào nếu cặp tài nguyên vừa chọn bị đặt trước? | Thử phân bổ lại một lần tại cùng đại lý, cùng giờ và cùng dịch vụ. Nếu lưu thành công với cặp tài nguyên khác, xác nhận lịch cho khách. Nếu vẫn không đặt được, chuyển sang phản hồi giờ không khả dụng. | Đã chốt | Giữ được giờ khách đã chọn khi còn tài nguyên phù hợp, để khách khỏi thao tác lại. |
+| Xử lý thế nào nếu cặp tài nguyên vừa chọn bị đặt trước? | Ngăn từ trước: khoá theo đại lý rồi mới tìm tài nguyên rảnh và lưu, nên các lượt đặt cùng đại lý xử lý lần lượt. Ràng buộc database là lớp chặn cuối. | Đã chốt | Thay quy tắc cũ "thử phân bổ lại một lần". Với khoá, còn tài nguyên phù hợp thì khách đặt được. |
 | Hệ thống phản hồi thế nào nếu không thể đặt vào giờ mong muốn? | Báo giờ đó không khả dụng và gợi ý một giờ khả dụng gần nhất sau giờ yêu cầu nếu tìm được. Giữ nguyên đại lý, xe và dịch vụ. Tìm trong giờ làm việc mà không giới hạn số ngày. Gợi ý không giữ chỗ và phải được kiểm tra lại khi khách chọn. | Đã chốt | Khách có một lựa chọn cụ thể để tiếp tục. Nếu không có gợi ý, khách vẫn có thể chọn lại. |
 | Khách có thể hủy lịch đã xác nhận không? | Khách có thể hủy lịch của mình trước giờ bắt đầu đã hẹn và khi dịch vụ chưa bắt đầu. Backend ghi thời điểm hủy, giữ bản ghi và giải phóng cả khoang lẫn kỹ thuật viên ngay khi hủy thành công. | Đã chốt | Triển khai sau khi hoàn tất luồng đặt lịch và hai ca kiểm thử đặt đồng thời. |
 | Xử lý thế nào nếu khách không đến sau khi đã xác nhận lịch? | Đề xuất giữ khoang dịch vụ và kỹ thuật viên đến hết khung giờ đã đặt. Ghi nhận khách đã đến, đánh dấu *no-show* và giải phóng tài nguyên sớm là các hướng mở rộng. | Chưa chốt | Đề tập trung vào luồng đặt và xác nhận lịch. Ví dụ, nếu khách không đến lịch 09:00–09:45, hai tài nguyên vẫn được dành đến 09:45. |
