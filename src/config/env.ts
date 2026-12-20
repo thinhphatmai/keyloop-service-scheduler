@@ -65,11 +65,24 @@ function parseTimeZone(value: string, name: string) {
   return value
 }
 
+function parseHopCount(value: string, name: string) {
+  if (!/^\d+$/.test(value)) {
+    throw new Error(`${name} must be a non-negative integer`)
+  }
+
+  return Number(value)
+}
+
 export const env = {
   node_env: nodeEnv,
   port: parsePort(process.env.PORT ?? '3000', 'PORT'),
   database_url: resolveDatabaseUrl(),
   jwt_secret: process.env.JWT_SECRET,
+  // Number of reverse proxies in front of the API. 0 ignores X-Forwarded-For.
+  trust_proxy_hops: parseHopCount(
+    process.env.TRUST_PROXY_HOPS || '0',
+    'TRUST_PROXY_HOPS',
+  ),
   workshop_time_zone: parseTimeZone(
     process.env.WORKSHOP_TIME_ZONE || 'Asia/Ho_Chi_Minh',
     'WORKSHOP_TIME_ZONE',

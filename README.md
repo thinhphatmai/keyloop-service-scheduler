@@ -114,6 +114,12 @@ Access tokens are HS256 JWTs carrying the user ID and roles. There is no refresh
 
 Send the token in an `Authorization: Bearer <token>` header. `GET /api/auth/me` returns the `user_id` and `roles` from the token. A missing, invalid, or expired token returns HTTP 401. In Swagger UI, use **Authorize** to set the token.
 
+### Registration limit and reverse proxies
+
+`POST /api/auth/register` accepts 10 well-formed requests per 15 minutes per client IP, then returns HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The number is an assumption, and users behind one shared network share the limit.
+
+`TRUST_PROXY_HOPS` (default `0`) is the number of reverse proxies in front of the API. Behind one proxy set it to `1`, otherwise every client is counted as the proxy. Keep `0` when clients connect directly, otherwise they can forge `X-Forwarded-For` and bypass the limits.
+
 ### Dealerships and service types
 
 Use the public catalog endpoints to look up dealership and service type IDs. `GET /api/dealerships` returns `id`, `name`, `address`, and `zone` (`id`, `name`). `GET /api/service-types` returns `id`, `name`, and `duration_minutes`. Both return HTTP 200 with a `data` array sorted by `id` in ascending order, including an empty array when the catalog has no entries. If PostgreSQL is unavailable, both return HTTP 503 `DATABASE_UNAVAILABLE`.

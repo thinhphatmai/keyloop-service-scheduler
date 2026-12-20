@@ -9,6 +9,9 @@ import { apiRouter } from './routes/index.js'
 
 export const app = express()
 
+// Decides which address request.ip, and so the rate limits, see.
+app.set('trust proxy', env.trust_proxy_hops)
+
 app.use(express.json())
 app.use(healthRouter)
 app.use('/api', apiRouter)

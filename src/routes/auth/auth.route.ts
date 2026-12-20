@@ -7,12 +7,19 @@ import {
 import { LoginSchema, RegistrationSchema } from '../../lib/types/auth.type.js'
 import { requireAuth } from '../../middlewares/auth.middleware.js'
 import { validateDto } from '../../middlewares/validate.middleware.js'
+import { createRateLimiter } from '../../middlewares/rate-limit.middleware.js'
 
 export const authRouter = Router()
+
+// People register once. 10 per 15 minutes leaves room for retries and for a
+// shared network. This is an assumption to revisit with real traffic data.
+const registerRateLimit = createRateLimiter(10, 15 * 60 * 1000)
 
 authRouter.post(
   '/register',
   validateDto(RegistrationSchema),
+  // After validation, so that only well-formed requests use up the limit.
+  registerRateLimit,
   register,
   /* #swagger.tags = ['Auth']
      #swagger.summary = 'Register a customer account'
@@ -61,6 +68,7 @@ authRouter.post(
      #swagger.responses[400] = {
        description: 'Invalid registration DTO (VALIDATION_DTO_FAILED) or malformed JSON'
      }
+     #swagger.responses[429] = { description: 'Too many registration requests (TOO_MANY_REQUESTS); see the Retry-After header' }
      #swagger.responses[409] = { description: 'Registration conflicts with an existing account' }
      #swagger.responses[500] = { description: 'An unexpected server error occurred' }
      #swagger.responses[503] = { description: 'Database is not configured or is temporarily unavailable' }
