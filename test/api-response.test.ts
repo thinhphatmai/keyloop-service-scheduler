@@ -41,9 +41,12 @@ test('JSON responses follow the API contract', async (t) => {
       const response = await fetch(`${url}/health`)
       assert.equal(response.status, 200)
       const payload = await response.json()
-      assert.equal(
-        new Date(payload.data.timestamp).toISOString(),
+      assert.match(
         payload.data.timestamp,
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$/,
+      )
+      assert.ok(
+        Math.abs(Date.now() - Date.parse(payload.data.timestamp)) < 5_000,
       )
       assert.deepEqual(payload, {
         success: true,

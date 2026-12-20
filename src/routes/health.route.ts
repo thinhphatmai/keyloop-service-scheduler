@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { successResponse } from '../lib/utils/response.js'
+import { toWorkshopIso } from '../lib/utils/workshop-time.js'
 
 export const healthRouter = Router()
 
@@ -28,7 +29,7 @@ healthRouter.get('/health', (_request, response) => {
            },
            example: {
              success: true,
-             data: { status: 'ok', timestamp: '2026-12-19T00:00:00.000Z' },
+             data: { status: 'ok', timestamp: '2026-12-19T07:00:00+07:00' },
              message: 'API is running'
            }
          }
@@ -39,7 +40,7 @@ healthRouter.get('/health', (_request, response) => {
     response,
     {
       status: 'ok',
-      timestamp: new Date().toISOString(),
+      timestamp: toWorkshopIso(new Date()),
     },
     'API is running',
   )

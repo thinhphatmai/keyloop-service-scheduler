@@ -55,9 +55,23 @@ function resolveDatabaseUrl() {
   return `postgresql://${user}:${password}@127.0.0.1:${databasePort}/${database}?schema=public`
 }
 
+function parseTimeZone(value: string, name: string) {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value })
+  } catch {
+    throw new Error(`${name} must be a valid IANA time zone`)
+  }
+
+  return value
+}
+
 export const env = {
   node_env: nodeEnv,
   port: parsePort(process.env.PORT ?? '3000', 'PORT'),
   database_url: resolveDatabaseUrl(),
   jwt_secret: process.env.JWT_SECRET,
+  workshop_time_zone: parseTimeZone(
+    process.env.WORKSHOP_TIME_ZONE || 'Asia/Ho_Chi_Minh',
+    'WORKSHOP_TIME_ZONE',
+  ),
 }
