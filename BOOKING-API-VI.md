@@ -408,8 +408,8 @@ Dừng để review sau mỗi phần.
 - [x] A4. Kiểm thử: các test cũ vẫn đạt; thêm test giữ khoá từ ngoài và xác nhận request phải đợi.
 
 ### Phần B. Bước 5: lưu lịch
-- [ ] B1. `createAppointmentUnderLock(tx, data)` (tên cho biết người gọi phải đang giữ khoá), kiểm lại cặp `(technician_id, service_type_id)` trong cùng transaction.
-- [ ] B2. Trả `201` theo mục 3.1, bỏ `501`, sửa test đang chờ `501`.
+- [x] B1. `createAppointmentUnderLock(tx, data)` (tên cho biết người gọi phải đang giữ khoá), kiểm lại cặp `(technician_id, service_type_id)` trong cùng transaction.
+- [x] B2. Trả `201` theo mục 3.1, bỏ `501`, sửa test đang chờ `501`.
 - [ ] B3. Đổi lỗi ràng buộc của database thành `409` (xe: `VEHICLE_ALREADY_BOOKED`). Thử lỗi thật qua adapter `pg` trước khi viết, **chưa kiểm chứng**.
 - [ ] B4. Test đồng thời: nhiều request hơn số tài nguyên, số thành công đúng bằng số tài nguyên; cùng một xe ở hai đại lý chỉ một lịch. Thử cURL trên dữ liệu dev.
 

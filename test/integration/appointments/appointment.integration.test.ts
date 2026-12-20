@@ -137,6 +137,12 @@ describe('POST /api/appointments access', () => {
     }
   })
 
+  afterEach(async () => {
+    await getPrismaClient().appointment.deleteMany({
+      where: { dealership_id: ids.dealership },
+    })
+  })
+
   async function post(
     role?: UserRole,
     user_id = customer_user_id,
@@ -167,11 +173,49 @@ describe('POST /api/appointments access', () => {
     ['without a token', undefined, 401, 'UNAUTHORIZED'],
     ['for a technician', 'technician', 403, 'FORBIDDEN'],
     ['for an admin', 'admin', 403, 'FORBIDDEN'],
-    ['for a customer, for now', 'customer', 501, 'NOT_IMPLEMENTED'],
   ] as const)('answers %s', async (_case, role, status, code) => {
     await expect(post(role)).resolves.toMatchObject({
       status,
       body: { success: false, error: { code } },
+    })
+  })
+
+  it('books the appointment and saves it', async () => {
+    const date = bookableDate()
+
+    const response = await post('customer', customer_user_id, {
+      vehicle_license_plate: ' 51a-123.45 ',
+    })
+
+    expect(response).toEqual({
+      status: 201,
+      body: {
+        success: true,
+        data: {
+          id: expect.any(Number),
+          dealership: { id: ids.dealership, name: `Dealership ${suffix}` },
+          service_type: {
+            id: ids.service_type,
+            name: `Service ${suffix}`,
+            duration_minutes: 3,
+          },
+          vehicle_license_plate: '51A-123.45',
+          service_bay: { id: ids.bay, code: `BAY-${suffix}` },
+          technician: { id: ids.technician, full_name: 'Booking technician' },
+          scheduled_start_at: `${date}T09:00:00+07:00`,
+          scheduled_end_at: `${date}T09:03:00+07:00`,
+        },
+      },
+    })
+    await expect(
+      getPrismaClient().appointment.findUnique({
+        where: { id: response.body.data.id },
+      }),
+    ).resolves.toMatchObject({
+      vehicle_license_plate: '51A12345',
+      service_bay_id: ids.bay,
+      technician_id: ids.technician,
+      scheduled_start_at: new Date(`${date}T09:00:00+07:00`),
     })
   })
 
@@ -301,8 +345,7 @@ describe('POST /api/appointments access', () => {
       status: 409,
       body: { error: { code: 'VEHICLE_ALREADY_BOOKED' } },
     }
-    // Booking still answers 501 once every check has passed.
-    const passed = { status: 501 }
+    const passed = { status: 201 }
 
     it('rejects an overlapping time, however the plate is typed', async () => {
       await bookExisting()
@@ -426,7 +469,7 @@ describe('POST /api/appointments access', () => {
         },
       },
     })
-    const passed = { status: 501 }
+    const passed = { status: 201 }
 
     it('says when only the service bay is missing', async () => {
       const date = bookableDate()
@@ -540,13 +583,13 @@ describe('POST /api/appointments access', () => {
       } finally {
         await release()
       }
-      await expect(request).resolves.toMatchObject({ status: 501 })
+      await expect(request).resolves.toMatchObject({ status: 201 })
     })
 
     it('does not hold up another dealership, or a request that fails early', async () => {
       const release_other = await holdLock(missing_user_id)
       try {
-        await expect(post('customer')).resolves.toMatchObject({ status: 501 })
+        await expect(post('customer')).resolves.toMatchObject({ status: 201 })
       } finally {
         await release_other()
       }

@@ -5,6 +5,7 @@ import type { AppointmentInput } from '../lib/types/appointment.type.js'
 import { isFree } from '../lib/utils/occupancy.js'
 import { pickRandom } from '../lib/utils/random.js'
 import {
+  createAppointmentUnderLock,
   findBays,
   findQualifiedTechnicians,
   hasQualifiedTechnician,
@@ -19,6 +20,7 @@ import {
 import {
   getStartTimeWindow,
   isWithinWorkingHours,
+  toWorkshopIso,
 } from '../lib/utils/workshop-time.js'
 import { findCustomerId } from '../models/customer.model.js'
 
@@ -27,11 +29,21 @@ import { findCustomerId } from '../models/customer.model.js'
 const max_advance_days = 90
 const max_advance_ms = max_advance_days * 24 * 60 * 60 * 1000
 
-// Booking rules are added one block at a time; a valid request still gets 501.
+export interface BookedAppointment {
+  id: number
+  dealership: { id: number; name: string }
+  service_type: { id: number; name: string; duration_minutes: number }
+  vehicle_license_plate: string
+  service_bay: { id: number; code: string }
+  technician: { id: number; full_name: string }
+  scheduled_start_at: string
+  scheduled_end_at: string
+}
+
 export async function bookAppointment(
   user_id: number,
   input: AppointmentInput,
-): Promise<never> {
+): Promise<BookedAppointment> {
   try {
     // The token carries users.id, but an appointment needs customers.id. The roles
     // in the token can also be up to an hour old, so check the record itself.
@@ -107,7 +119,7 @@ export async function bookAppointment(
     // Everything that depends on other bookings runs under the dealership's
     // write lock, taken before reading, so it stays true until we commit. The
     // checks above don't depend on other bookings and stay outside.
-    const { bay, technician } = await getPrismaClient().$transaction(
+    const { id, bay, technician } = await getPrismaClient().$transaction(
       async (tx) => {
         await lockDealership(tx, dealership.id)
 
@@ -181,15 +193,41 @@ export async function bookAppointment(
         const bay = pickRandom(free_bays)
         const technician = pickRandom(free_technicians)
 
-        return { bay, technician }
+        // Saved before the lock is released, so the next booking sees it.
+        const appointment = await createAppointmentUnderLock(tx, {
+          customer_id,
+          vehicle_license_plate: input.vehicle_license_plate,
+          service_type_id: service_type.id,
+          dealership_id: dealership.id,
+          service_bay_id: bay.id,
+          technician_id: technician.id,
+          scheduled_start_at: input.scheduled_start_at,
+          scheduled_end_at,
+        })
+        if (!appointment) {
+          throw new AppError(
+            'SLOT_UNAVAILABLE',
+            409,
+            'No technician is available at that time',
+          )
+        }
+
+        return { id: appointment.id, bay, technician }
       },
     )
 
-    throw new AppError(
-      'NOT_IMPLEMENTED',
-      501,
-      'Appointment booking is not available yet',
-    )
+    // The plate goes back the way the customer typed it; the database keeps
+    // the normalized form. Times are shown in the workshop time zone.
+    return {
+      id,
+      dealership,
+      service_type,
+      vehicle_license_plate: input.vehicle_license_plate_display,
+      service_bay: { id: bay.id, code: bay.code },
+      technician: { id: technician.id, full_name: technician.user.full_name },
+      scheduled_start_at: toWorkshopIso(input.scheduled_start_at),
+      scheduled_end_at: toWorkshopIso(scheduled_end_at),
+    }
   } catch (error) {
     // The AppErrors thrown above pass through unchanged.
     // P2028: the transaction ran out of time, usually waiting for the lock.

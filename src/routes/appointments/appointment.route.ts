@@ -13,7 +13,7 @@ appointmentRouter.post(
   validateDto(AppointmentSchema),
   createAppointment,
   /* #swagger.tags = ['Appointments']
-     #swagger.summary = 'Book a service appointment (not implemented yet)'
+     #swagger.summary = 'Book a service appointment'
      #swagger.security = [{ "bearerAuth": [] }]
      #swagger.requestBody = {
        required: true,
@@ -40,6 +40,26 @@ appointmentRouter.post(
          }
        }
      }
+     #swagger.responses[201] = {
+       description: 'The confirmed appointment. Times are in Asia/Ho_Chi_Minh.',
+       content: {
+         'application/json': {
+           example: {
+             success: true,
+             data: {
+               id: 1,
+               dealership: { id: 1, name: 'Ben Thanh Service Center' },
+               service_type: { id: 2, name: 'Oil Change', duration_minutes: 3 },
+               vehicle_license_plate: '51A-123.45',
+               service_bay: { id: 1, code: 'BAY-BT-01' },
+               technician: { id: 1, full_name: 'Technician One' },
+               scheduled_start_at: '2026-12-21T09:00:00+07:00',
+               scheduled_end_at: '2026-12-21T09:03:00+07:00'
+             }
+           }
+         }
+       }
+     }
      #swagger.responses[400] = { description: 'Invalid JSON or request body (VALIDATION_DTO_FAILED)' }
      #swagger.responses[401] = { description: 'Missing, invalid or expired access token (UNAUTHORIZED)' }
      #swagger.responses[403] = { description: 'The user is not a customer (FORBIDDEN)' }
@@ -47,6 +67,5 @@ appointmentRouter.post(
      #swagger.responses[503] = { description: 'Database is temporarily unavailable (DATABASE_UNAVAILABLE)' }
      #swagger.responses[409] = { description: 'The vehicle already has an appointment at that time (VEHICLE_ALREADY_BOOKED), or nothing is free (SLOT_UNAVAILABLE)' }
      #swagger.responses[422] = { description: 'The dealership cannot perform this service (SERVICE_NOT_OFFERED), or the appointment does not fit in the opening hours (OUTSIDE_WORKING_HOURS)' }
-     #swagger.responses[501] = { description: 'Booking is not available yet (NOT_IMPLEMENTED)' }
   */
 )

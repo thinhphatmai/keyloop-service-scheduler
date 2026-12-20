@@ -116,3 +116,34 @@ export async function lockDealership(
 ): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${dealership_id})`
 }
+
+export interface NewAppointment {
+  customer_id: number
+  vehicle_license_plate: string
+  service_type_id: number
+  dealership_id: number
+  service_bay_id: number
+  technician_id: number
+  scheduled_start_at: Date
+  scheduled_end_at: Date
+}
+
+// The caller must hold the dealership lock, or two bookings can take the same
+// resources. Returns null when the technician no longer performs the service.
+export async function createAppointmentUnderLock(
+  tx: Prisma.TransactionClient,
+  data: NewAppointment,
+): Promise<{ id: number } | null> {
+  const skill = await tx.technicianServiceType.findUnique({
+    where: {
+      technician_id_service_type_id: {
+        technician_id: data.technician_id,
+        service_type_id: data.service_type_id,
+      },
+    },
+    select: { technician_id: true },
+  })
+  if (!skill) return null
+
+  return tx.appointment.create({ data, select: { id: true } })
+}
