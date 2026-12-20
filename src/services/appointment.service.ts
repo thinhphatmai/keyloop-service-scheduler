@@ -2,6 +2,7 @@ import { isDatabaseUnavailable } from '../infra/prisma.js'
 import { AppError } from '../lib/types/app-error.type.js'
 import type { AppointmentInput } from '../lib/types/appointment.type.js'
 import { isFree } from '../lib/utils/occupancy.js'
+import { pickRandom } from '../lib/utils/random.js'
 import {
   findBays,
   findQualifiedTechnicians,
@@ -154,6 +155,11 @@ export async function bookAppointment(
         `No ${missing.join(' or ')} is available at that time`,
       )
     }
+
+    // Chosen at random so that concurrent requests spread out instead of all
+    // taking the same bay and technician.
+    const bay = pickRandom(free_bays)
+    const technician = pickRandom(free_technicians)
 
     throw new AppError(
       'NOT_IMPLEMENTED',

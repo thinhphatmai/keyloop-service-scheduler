@@ -389,6 +389,8 @@ Giới hạn đã biết:
 - Kỹ thuật viên quên bấm hoàn thành thì khoang và người đó luôn bị giữ cho các lịch sát giờ, đến khi được bấm. Đã chốt **không** đặt mốc tự hết hạn: việc quên bấm được cho là hiếm, vì kỹ thuật viên cần bấm để công việc được tính (giả định). Mở rộng: admin đóng ca.
 - Hai request có thể cùng thấy một khoang trống. Ràng buộc database chặn, và việc chọn lại làm ở bước 5.
 
+**Khối 4.8 (xong):** `pickRandom` trong `src/lib/utils/random.ts`, dùng `crypto.randomInt`, chọn một khoang và một kỹ thuật viên trong danh sách rảnh.
+
 ## 6. Mở rộng sau khi bản cơ bản hoàn thành (đã chốt)
 
 - `409 SLOT_UNAVAILABLE`: gợi ý giờ gần nhất còn trống (`details.suggested_start_at`). Đây là quy tắc đã chốt trong `BOOKING-WORKFLOW-VI.md`, chỉ lùi thời điểm làm, không bỏ.
