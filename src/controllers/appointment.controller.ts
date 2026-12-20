@@ -7,6 +7,7 @@ import type { AuthContext } from '../lib/types/auth.type.js'
 import { successResponse } from '../lib/utils/response.js'
 import {
   bookAppointment,
+  cancelAppointment,
   completeAppointment,
   completeAppointmentAsAdmin,
   startAppointment,
@@ -58,5 +59,18 @@ export async function markAppointmentCompletedByAdmin(
   const { user_id } = response.locals.auth
   const { appointment_id } = response.locals.validated_params
   const appointment = await completeAppointmentAsAdmin(user_id, appointment_id)
+  return successResponse(response, appointment)
+}
+
+export async function markAppointmentCanceled(
+  _request: Request,
+  response: Response<
+    unknown,
+    { auth: AuthContext; validated_params: AppointmentIdParams }
+  >,
+) {
+  const { user_id } = response.locals.auth
+  const { appointment_id } = response.locals.validated_params
+  const appointment = await cancelAppointment(user_id, appointment_id)
   return successResponse(response, appointment)
 }

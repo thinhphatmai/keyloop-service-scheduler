@@ -127,6 +127,10 @@ Use the public catalog endpoints to look up dealership and service type IDs. `GE
 
 The two endpoints share a limit of 45 requests per minute per client IP. A booking screen needs two requests, so this allows about 22 screen loads a minute from one shared network; it is an assumption to revisit with real traffic data. Above the limit they return HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The counter is kept in memory, so it resets on restart and is not shared between instances.
 
+### Cancel an appointment
+
+Send `PATCH /api/appointments/:appointment_id/cancel` with the customer's bearer token and no request body. It works on the customer's own appointment while the job has not started and the scheduled end has not been reached, even after the scheduled start. The bay, technician and vehicle are released at once, and repeating the request returns the recorded `canceled_at`. Otherwise it returns HTTP 409, or HTTP 404 for an appointment that is not theirs.
+
 ### Start and complete an appointment
 
 Send `PATCH /api/appointments/:appointment_id/start` with the assigned technician's bearer token and no request body. The server records its current time in `started_at` and returns HTTP 200 with `id` and `started_at` under `data`. The response shows the time in `Asia/Ho_Chi_Minh`. Repeating the request while the job is in progress returns the original start time.
@@ -181,4 +185,4 @@ Swagger Autogen reads route annotations and writes `src/generated/swagger.json`.
 
 ## Project status
 
-The API includes health, customer registration, login, `GET /api/auth/me`, public dealership and service type catalogs, appointment booking, and endpoints for assigned technicians to start and complete a job. Integration tests cover booking, concurrent requests, and the start and completion transitions. Suggested booking times, the cancellation endpoint, and the AI Collaboration Narrative are planned.
+The API includes health, customer registration, login, `GET /api/auth/me`, public dealership and service type catalogs, appointment booking and cancellation, and endpoints for assigned technicians to start and complete a job. Integration tests cover booking, concurrent requests, and the start and completion transitions. Suggested booking times and the AI Collaboration Narrative are planned.

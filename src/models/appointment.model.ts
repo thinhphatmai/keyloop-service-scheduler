@@ -192,6 +192,59 @@ export function findAppointmentState(
   })
 }
 
+export function findCustomerByUserId(
+  tx: Prisma.TransactionClient,
+  user_id: number,
+) {
+  return tx.customer.findUnique({ where: { user_id }, select: { id: true } })
+}
+
+// Someone else's appointment reads the same as one that does not exist. The
+// dealership never changes, so it is safe to read before the lock it names.
+export function findOwnAppointmentDealership(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+  customer_id: number,
+) {
+  return tx.appointment.findUnique({
+    where: { id: appointment_id, customer_id },
+    select: { dealership_id: true },
+  })
+}
+
+export function findCancellationState(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+) {
+  return tx.appointment.findUnique({
+    where: { id: appointment_id },
+    select: {
+      scheduled_end_at: true,
+      started_at: true,
+      completed_at: true,
+      canceled_at: true,
+    },
+  })
+}
+
+// The caller must hold the dealership lock.
+export async function cancelAppointmentUnderLock(
+  tx: Prisma.TransactionClient,
+  appointment_id: number,
+  canceled_at: Date,
+): Promise<boolean> {
+  const { count } = await tx.appointment.updateMany({
+    where: {
+      id: appointment_id,
+      started_at: null,
+      completed_at: null,
+      canceled_at: null,
+    },
+    data: { canceled_at },
+  })
+  return count === 1
+}
+
 export function findAssignedAppointment(
   tx: Prisma.TransactionClient,
   appointment_id: number,

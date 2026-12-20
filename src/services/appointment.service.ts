@@ -5,6 +5,7 @@ import type { AppointmentInput } from '../lib/types/appointment.type.js'
 import { getHeldUntil, isFree } from '../lib/utils/occupancy.js'
 import { pickRandom } from '../lib/utils/random.js'
 import {
+  cancelAppointmentUnderLock,
   completeAppointmentUnderLock,
   createAppointmentUnderLock,
   findAdminByUserId,
@@ -12,6 +13,9 @@ import {
   findAppointmentState,
   findAssignedAppointment,
   findBays,
+  findCancellationState,
+  findCustomerByUserId,
+  findOwnAppointmentDealership,
   findDelayedAppointmentIds,
   findQualifiedTechnicians,
   findTechnicianByUserId,
@@ -510,4 +514,56 @@ export async function completeAppointmentAsAdmin(
     )
   }
   return { id: appointment_id, completed_at: toWorkshopIso(completed_at) }
+}
+
+// A customer can cancel for as long as the job could still be started.
+export async function cancelAppointment(
+  user_id: number,
+  appointment_id: number,
+) {
+  const canceled_at = await runAppointmentTransaction(async (tx) => {
+    // The roles in the token can be up to an hour old.
+    const customer = await findCustomerByUserId(tx, user_id)
+    if (!customer) {
+      throw new AppError('FORBIDDEN', 403, 'You do not have access')
+    }
+    const not_found = new AppError(
+      'APPOINTMENT_NOT_FOUND',
+      404,
+      'Appointment not found',
+    )
+    const target = await findOwnAppointmentDealership(
+      tx,
+      appointment_id,
+      customer.id,
+    )
+    if (!target) throw not_found
+
+    // The same lock as a start, so only one of the two can succeed.
+    await lockDealership(tx, target.dealership_id)
+    const appointment = await findCancellationState(tx, appointment_id)
+    if (!appointment) throw not_found
+    if (appointment.canceled_at) return appointment.canceled_at
+
+    const not_cancelable = new AppError(
+      'APPOINTMENT_NOT_CANCELABLE',
+      409,
+      'A started, completed or past appointment cannot be canceled',
+    )
+    // Read the clock after the lock: waiting for it takes time.
+    const now = new Date()
+    if (
+      appointment.started_at ||
+      appointment.completed_at ||
+      now >= appointment.scheduled_end_at
+    ) {
+      throw not_cancelable
+    }
+    if (!(await cancelAppointmentUnderLock(tx, appointment_id, now))) {
+      throw not_cancelable
+    }
+    return now
+  })
+
+  return { id: appointment_id, canceled_at: toWorkshopIso(canceled_at) }
 }

@@ -261,6 +261,135 @@ describe('POST /api/appointments access', () => {
 
     afterEach(() => vi.useRealTimers())
 
+    async function cancel(
+      appointment_id: number | string,
+      role: UserRole | null = 'customer',
+      user_id = customer_user_id,
+    ) {
+      const response = await fetch(`${url}/${appointment_id}/cancel`, {
+        method: 'PATCH',
+        headers: role
+          ? {
+              authorization: `Bearer ${await signAccessToken(user_id, [role])}`,
+            }
+          : {},
+        signal: AbortSignal.timeout(10_000),
+      })
+      return { status: response.status, body: await response.json() }
+    }
+    const not_cancelable = {
+      status: 409,
+      body: { error: { code: 'APPOINTMENT_NOT_CANCELABLE' } },
+    }
+
+    it('cancels once and frees the slot for another booking', async () => {
+      const appointment = await book()
+      const canceled = await cancel(appointment.id)
+      expect(canceled).toMatchObject({
+        status: 200,
+        body: { data: { id: appointment.id, canceled_at: expect.any(String) } },
+      })
+      // The same bay, technician and vehicle can be booked again.
+      await book()
+      // Repeating it returns the first time, even after the slot has passed.
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(
+        new Date(appointment.scheduled_start_at).getTime() + 3_600_000,
+      )
+      await expect(cancel(appointment.id)).resolves.toEqual(canceled)
+    })
+
+    it('cancels a missed appointment only before its scheduled end', async () => {
+      const appointment = await book()
+      const end =
+        new Date(appointment.scheduled_start_at).getTime() + 3 * 60_000
+      vi.useFakeTimers({ toFake: ['Date'] })
+
+      vi.setSystemTime(end)
+      await expect(cancel(appointment.id)).resolves.toMatchObject(
+        not_cancelable,
+      )
+      vi.setSystemTime(end - 1000)
+      await expect(cancel(appointment.id)).resolves.toMatchObject({
+        status: 200,
+      })
+    })
+
+    it('rejects canceling a started or completed appointment', async () => {
+      const appointment = await book()
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(appointment.scheduled_start_at))
+
+      await expect(start(appointment.id)).resolves.toMatchObject({
+        status: 200,
+      })
+      await expect(cancel(appointment.id)).resolves.toMatchObject(
+        not_cancelable,
+      )
+      await expect(complete(appointment.id)).resolves.toMatchObject({
+        status: 200,
+      })
+      await expect(cancel(appointment.id)).resolves.toMatchObject(
+        not_cancelable,
+      )
+    })
+
+    it('lets only the owner cancel', async () => {
+      const appointment = await book()
+      const prisma = getPrismaClient()
+      const other = await prisma.user.create({
+        data: {
+          full_name: 'Another customer',
+          phone_number: `09${String(randomInt(1_000_000_000_000)).padStart(12, '0')}`,
+          password_hash: 'unused',
+          customer: { create: {} },
+        },
+      })
+      try {
+        await expect(cancel(appointment.id, null)).resolves.toMatchObject({
+          status: 401,
+        })
+        await expect(
+          cancel(appointment.id, 'technician', ids.technician_user),
+        ).resolves.toMatchObject({ status: 403 })
+        await expect(
+          cancel(appointment.id, 'customer', missing_user_id),
+        ).resolves.toMatchObject({ status: 403 })
+        await expect(
+          cancel(appointment.id, 'customer', other.id),
+        ).resolves.toMatchObject({ status: 404 })
+        await expect(cancel(missing_user_id)).resolves.toMatchObject({
+          status: 404,
+        })
+        await expect(cancel('abc')).resolves.toMatchObject({ status: 400 })
+        await expect(
+          prisma.appointment.findUnique({ where: { id: appointment.id } }),
+        ).resolves.toMatchObject({ canceled_at: null })
+      } finally {
+        await prisma.customer.delete({ where: { user_id: other.id } })
+        await prisma.user.delete({ where: { id: other.id } })
+      }
+    })
+
+    it('lets only one of a concurrent start and cancel succeed', async () => {
+      const appointment = await book()
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date(appointment.scheduled_start_at))
+
+      const results = await Promise.all([
+        start(appointment.id),
+        cancel(appointment.id),
+      ])
+
+      expect(results.map(({ status }) => status).sort()).toEqual([200, 409])
+      const saved = await getPrismaClient().appointment.findUnique({
+        where: { id: appointment.id },
+      })
+      expect(
+        [saved?.started_at, saved?.canceled_at].filter(Boolean),
+      ).toHaveLength(1)
+    })
+
     it('completes a started appointment once and releases its resources', async () => {
       const first = await book()
       const next = await book('09:03', '51A-54321')

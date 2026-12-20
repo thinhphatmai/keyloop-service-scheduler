@@ -449,3 +449,18 @@ Kết quả B4: integration 46/46, bộ đồng thời chạy lặp nhiều lầ
 Đã chốt: ca làm xong mà chưa bấm bắt đầu thì không hoàn thành được, và sau `scheduled_end_at` cũng không bắt đầu bù được (giới hạn đã biết). Không cho hoàn thành thẳng một ca chưa bắt đầu, vì `started_at` sẽ trống hoặc phải điền số giả.
 
 Đã chốt: admin đóng được ca đã bắt đầu mà bị bỏ quên, qua `PATCH /api/admin/appointments/:appointment_id/complete`. Quy tắc và mã lỗi như API hoàn thành, riêng 404 chỉ khi lịch không tồn tại. Admin không thuộc đại lý nào nên đóng được ca ở mọi đại lý. Database chưa có cột ghi người đóng, nên server ghi log.
+
+## 8. API khách huỷ lịch
+
+`PATCH /api/appointments/:appointment_id/cancel` dùng token của khách sở hữu lịch, không cần body. Đã chốt, lấy lịch 09:00–10:00 làm ví dụ:
+
+| Trường hợp | Kết quả |
+|---|---|
+| Huỷ trước 09:00, chưa bắt đầu | `200`, nhả khoang, kỹ thuật viên, xe |
+| Huỷ từ 09:00 đến trước 10:00, chưa bắt đầu | `200`, nhả phần thời gian còn lại |
+| Từ 10:00 trở đi | `409 APPOINTMENT_NOT_CANCELABLE` |
+| Đã bắt đầu hoặc đã hoàn thành | `409 APPOINTMENT_NOT_CANCELABLE` |
+| Đã huỷ, gọi lại | `200`, trả giờ huỷ cũ |
+| Lịch của người khác hoặc không tồn tại | `404 APPOINTMENT_NOT_FOUND` |
+
+Các mã 400, 401, 403, 503 như API bắt đầu. Huỷ dùng cùng khoá đại lý với bắt đầu nên hai thao tác đồng thời chỉ một bên thành công. Không hoàn tác được. Chưa có (ngoài phạm vi hiện tại): hạn báo trước, phạt, admin huỷ hộ.

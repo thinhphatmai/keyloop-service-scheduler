@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import {
   createAppointment,
+  markAppointmentCanceled,
   markAppointmentCompleted,
   markAppointmentCompletedByAdmin,
   markAppointmentStarted,
@@ -82,6 +83,30 @@ appointmentRouter.patch(
      #swagger.responses[403] = { description: 'The user is not an admin (FORBIDDEN)' }
      #swagger.responses[404] = { description: 'No appointment with this ID (APPOINTMENT_NOT_FOUND)' }
      #swagger.responses[409] = { description: 'Not started or canceled (APPOINTMENT_NOT_COMPLETABLE)' }
+     #swagger.responses[503] = { description: 'Database is temporarily unavailable (DATABASE_UNAVAILABLE)' }
+  */
+)
+
+appointmentRouter.patch(
+  '/appointments/:appointment_id/cancel',
+  requireAuth,
+  requireRole('customer'),
+  validateDto(AppointmentIdSchema),
+  markAppointmentCanceled,
+  /* #swagger.tags = ['Appointments']
+     #swagger.summary = 'Cancel your own appointment as a customer'
+     #swagger.description = 'Allowed until just before the scheduled end while the job has not started. Releases the bay, technician and vehicle. It cannot be undone. Send no request body. Repeating the request returns the recorded time.'
+     #swagger.security = [{ "bearerAuth": [] }]
+     #swagger.parameters['appointment_id'] = { in: 'path', required: true, '@schema': { type: 'integer', minimum: 1, maximum: 2147483647 } }
+     #swagger.responses[200] = {
+       description: 'The recorded cancellation time in Asia/Ho_Chi_Minh.',
+       content: { 'application/json': { example: { success: true, data: { id: 1, canceled_at: '2026-12-21T08:30:00+07:00' } } } }
+     }
+     #swagger.responses[400] = { description: 'Invalid appointment ID (VALIDATION_DTO_FAILED)' }
+     #swagger.responses[401] = { description: 'Missing, invalid or expired access token (UNAUTHORIZED)' }
+     #swagger.responses[403] = { description: 'The user is not a customer (FORBIDDEN)' }
+     #swagger.responses[404] = { description: 'The customer has no appointment with this ID (APPOINTMENT_NOT_FOUND)' }
+     #swagger.responses[409] = { description: 'Started, completed, or at or after the scheduled end (APPOINTMENT_NOT_CANCELABLE)' }
      #swagger.responses[503] = { description: 'Database is temporarily unavailable (DATABASE_UNAVAILABLE)' }
   */
 )
