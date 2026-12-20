@@ -4,7 +4,8 @@ import { fromWorkshopTime } from '../utils/workshop-time.js'
 // The messages name the field because the error response carries only messages.
 function idField(name: string) {
   const message = `${name} must be a positive integer`
-  return z.int(message).positive(message)
+  // The upper bound is the largest value the database column holds.
+  return z.int(message).positive(message).max(2_147_483_647, message)
 }
 
 const plate_message =

@@ -1,10 +1,117 @@
+import { isDatabaseUnavailable } from '../infra/prisma.js'
 import { AppError } from '../lib/types/app-error.type.js'
+import type { AppointmentInput } from '../lib/types/appointment.type.js'
+import {
+  hasQualifiedTechnician,
+  hasServiceBay,
+} from '../models/appointment.model.js'
+import {
+  findDealershipById,
+  findServiceTypeById,
+} from '../models/catalog.model.js'
+import {
+  getStartTimeWindow,
+  isWithinWorkingHours,
+} from '../lib/utils/workshop-time.js'
+import { findCustomerId } from '../models/customer.model.js'
 
-// Placeholder until the booking rules are added one block at a time.
-export async function bookAppointment(): Promise<never> {
-  throw new AppError(
-    'NOT_IMPLEMENTED',
-    501,
-    'Appointment booking is not available yet',
-  )
+// How far ahead a booking may start. An assumption: it covers a "come back in
+// three months" reminder without holding resources for much longer.
+const max_advance_days = 90
+const max_advance_ms = max_advance_days * 24 * 60 * 60 * 1000
+
+// Booking rules are added one block at a time; a valid request still gets 501.
+export async function bookAppointment(
+  user_id: number,
+  input: AppointmentInput,
+): Promise<never> {
+  try {
+    // The token carries users.id, but an appointment needs customers.id. The roles
+    // in the token can also be up to an hour old, so check the record itself.
+    const customer_id = await findCustomerId(user_id)
+    if (customer_id === null) {
+      throw new AppError('FORBIDDEN', 403, 'You do not have access')
+    }
+
+    // The schema only checks the format. A start must still be ahead of us.
+    const now_ms = Date.now()
+    const scheduled_start_ms = input.scheduled_start_at.getTime()
+    if (scheduled_start_ms <= now_ms) {
+      throw new AppError(
+        'VALIDATION_DTO_FAILED',
+        400,
+        'The appointment must start in the future',
+      )
+    }
+    if (scheduled_start_ms > now_ms + max_advance_ms) {
+      throw new AppError(
+        'VALIDATION_DTO_FAILED',
+        400,
+        `The appointment can start at most ${max_advance_days} days ahead`,
+      )
+    }
+
+    // Both ids come from the client. Their records are needed later for the
+    // response, and the service duration decides when the appointment ends.
+    const [dealership, service_type] = await Promise.all([
+      findDealershipById(input.dealership_id),
+      findServiceTypeById(input.service_type_id),
+    ])
+    if (!dealership) {
+      throw new AppError('DEALERSHIP_NOT_FOUND', 404, 'Dealership not found')
+    }
+    if (!service_type) {
+      throw new AppError(
+        'SERVICE_TYPE_NOT_FOUND',
+        404,
+        'Service type not found',
+      )
+    }
+
+    // Refuse early when no time could ever work, so the customer doesn't keep
+    // trying other slots.
+    const [has_bay, has_technician] = await Promise.all([
+      hasServiceBay(dealership.id),
+      hasQualifiedTechnician(dealership.id, service_type.id),
+    ])
+    if (!has_bay || !has_technician) {
+      throw new AppError(
+        'SERVICE_NOT_OFFERED',
+        422,
+        'This dealership does not offer the selected service',
+      )
+    }
+
+    // The end comes from the service duration, never from the client. The whole
+    // appointment must fit in the opening hours, not only its start.
+    const scheduled_end_at = new Date(
+      scheduled_start_ms + service_type.duration_minutes * 60 * 1000,
+    )
+    if (!isWithinWorkingHours(input.scheduled_start_at, scheduled_end_at)) {
+      const window = getStartTimeWindow(service_type.duration_minutes)
+      throw new AppError(
+        'OUTSIDE_WORKING_HOURS',
+        422,
+        `Bookings are accepted Monday to Saturday. For this service, start between ${window.earliest_start_time} and ${window.latest_start_time}.`,
+        window,
+      )
+    }
+
+    throw new AppError(
+      'NOT_IMPLEMENTED',
+      501,
+      'Appointment booking is not available yet',
+    )
+  } catch (error) {
+    // The AppErrors thrown above pass through unchanged.
+    if (isDatabaseUnavailable(error)) {
+      throw new AppError(
+        'DATABASE_UNAVAILABLE',
+        503,
+        'Database is temporarily unavailable',
+      )
+    }
+
+    throw error
+  }
 }

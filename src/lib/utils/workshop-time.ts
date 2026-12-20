@@ -51,3 +51,23 @@ export function isWithinWorkingHours(start: Date, end: Date): boolean {
     end_time!.slice(0, 8) <= closing_time
   )
 }
+
+// The start times that let a service of this length finish before closing.
+export function getStartTimeWindow(duration_minutes: number) {
+  const [hours, minutes] = closing_time.split(':').map(Number)
+  const latest = hours! * 60 + minutes! - duration_minutes
+  const two_digits = (value: number) => String(value).padStart(2, '0')
+
+  return {
+    working_days: [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ],
+    earliest_start_time: opening_time.slice(0, 5),
+    latest_start_time: `${two_digits(Math.floor(latest / 60))}:${two_digits(latest % 60)}`,
+  }
+}
