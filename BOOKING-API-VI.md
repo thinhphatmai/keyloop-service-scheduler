@@ -429,7 +429,7 @@ Kết quả B4: integration 46/46, bộ đồng thời chạy lặp nhiều lầ
 
 `PATCH /api/appointments/:appointment_id/start` dùng token của kỹ thuật viên được phân công, không cần body. Server ghi thời điểm thực tế vào `started_at` và trả `200` với `data.id` và `data.started_at` theo giờ Việt Nam. Gửi lại trong khi công việc đang diễn ra trả cùng thời điểm đã ghi.
 
-Đã chốt: khách đến trễ vẫn được bắt đầu khi còn trước `scheduled_end_at`, kể cả khi ca này sẽ đè lên lịch sau; lịch sau chấp nhận bị trễ và server ghi log cảnh báo. Đúng hoặc sau `scheduled_end_at` thì không được bắt đầu. Có cho bắt đầu trước giờ hẹn hay không: **chưa chốt**, hiện chưa cho. Khoang, kỹ thuật viên hoặc xe đang ở ca khác chỉ bắt đầu được ca này khi ca kia đã hoàn thành. Transaction dùng cùng khoá đại lý với luồng đặt lịch; khi bắt đầu còn khoá thêm theo biển số, vì một xe có thể có lịch ở hai đại lý.
+Đã chốt: khách đến trễ vẫn được bắt đầu khi còn trước `scheduled_end_at`, kể cả khi ca này sẽ đè lên lịch sau; lịch sau chấp nhận bị trễ và server ghi log cảnh báo. Kỹ thuật viên quyết định có làm ca đến trễ hay không: nếu sẽ lấn nhiều sang lịch sau thì không nên bấm bắt đầu. Giới hạn đã biết: lịch sau bị chờ đến quá `scheduled_end_at` của chính nó thì không bắt đầu được. Đúng hoặc sau `scheduled_end_at` thì không được bắt đầu. Đã chốt: không cho bắt đầu trước giờ hẹn, khách đến sớm chờ đến giờ. Khoang, kỹ thuật viên hoặc xe đang ở ca khác chỉ bắt đầu được ca này khi ca kia đã hoàn thành. Transaction dùng cùng khoá đại lý với luồng đặt lịch; khi bắt đầu còn khoá thêm theo biển số, vì một xe có thể có lịch ở hai đại lý.
 
 | HTTP | Mã | Khi nào |
 |---|---|---|
