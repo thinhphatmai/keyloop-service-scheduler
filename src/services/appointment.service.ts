@@ -1,7 +1,10 @@
 import { isDatabaseUnavailable } from '../infra/prisma.js'
 import { AppError } from '../lib/types/app-error.type.js'
 import type { AppointmentInput } from '../lib/types/appointment.type.js'
+import { isFree } from '../lib/utils/occupancy.js'
 import {
+  findBays,
+  findQualifiedTechnicians,
   hasQualifiedTechnician,
   hasServiceBay,
   hasVehicleConflict,
@@ -112,6 +115,43 @@ export async function bookAppointment(
         'VEHICLE_ALREADY_BOOKED',
         409,
         'This vehicle already has an appointment at that time',
+      )
+    }
+
+    const now = new Date()
+    const [bays, technicians] = await Promise.all([
+      findBays(dealership.id, input.scheduled_start_at, scheduled_end_at),
+      findQualifiedTechnicians(
+        dealership.id,
+        service_type.id,
+        input.scheduled_start_at,
+        scheduled_end_at,
+      ),
+    ])
+
+    // Keep those with nothing in the way, counting jobs that are running late.
+    const free_bays = bays.filter((bay) =>
+      isFree(bay.appointments, input.scheduled_start_at, scheduled_end_at, now),
+    )
+    const free_technicians = technicians.filter((technician) =>
+      isFree(
+        technician.appointments,
+        input.scheduled_start_at,
+        scheduled_end_at,
+        now,
+      ),
+    )
+
+    // Say which one is missing; the customer needs another time either way.
+    const missing = [
+      free_bays.length === 0 && 'service bay',
+      free_technicians.length === 0 && 'technician',
+    ].filter(Boolean)
+    if (missing.length > 0) {
+      throw new AppError(
+        'SLOT_UNAVAILABLE',
+        409,
+        `No ${missing.join(' or ')} is available at that time`,
       )
     }
 

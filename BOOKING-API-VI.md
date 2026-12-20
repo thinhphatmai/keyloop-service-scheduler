@@ -194,7 +194,7 @@ Tình huống: lịch đã lưu nhưng client không nhận được phản hồ
 - 4.6 chỉ xét **một xe** (theo biển số đã chuẩn hoá), ở mọi đại lý, mọi khách. Khoang và kỹ thuật viên xét ở 4.7.
 - Lịch chưa huỷ chiếm chỗ từ `scheduled_start_at` đến giờ sớm hơn giữa `scheduled_end_at` và `completed_at`, khoảng `[)`: lịch nối tiếp được nhận.
 - `completed_at` được hỗ trợ ngay. `started_at` và API để kỹ thuật viên bấm bắt đầu, hoàn thành **làm sau**.
-- Ca trước quá giờ mà chưa xong vẫn cho đặt lịch sau. Giới hạn đã biết: lịch sau có thể bị trễ.
+- Ca trước quá giờ mà chưa xong vẫn cho đặt lịch sau **cho cùng xe**. Khoang và kỹ thuật viên theo khối 4.7.
 - Trùng thì trả `409 VEHICLE_ALREADY_BOOKED`, không tiết lộ lịch của ai.
 - Kiểm tra ở service để báo lỗi sớm; ràng buộc database mới chặn được request đồng thời.
 
@@ -206,27 +206,34 @@ Ví dụ với lịch cũ 09:00–09:45:
 | 09:30 | Hoàn thành lúc 09:29 | Nhận |
 | 09:52 | 09:50 vẫn chưa xong | Nhận |
 
-### Chờ thảo luận ở 4.7: khoang, kỹ thuật viên đang làm quá giờ
+### Khối 4.7: khoang, kỹ thuật viên nào đang rảnh? (đã chốt)
 
-**Chưa chốt.** Ghi lại để lấy làm ví dụ khi thảo luận.
+A là lịch mới, B là các lịch chưa huỷ, chưa hoàn thành của khoang hoặc kỹ thuật viên đang xét. "Đang làm" là có `started_at` và chưa có `completed_at`.
 
-**Vấn đề.** Hệ thống không tự biết ca cũ đã xong chưa. Theo cách tính hiện tại, sau `scheduled_end_at` thì khoang và kỹ thuật viên được coi là rảnh, dù ngoài đời có thể còn bận. Khi chọn ngẫu nhiên, khách khác có thể được xếp đúng vào khoang xe cũ đang nằm.
-
-**Đề xuất nhận biết đang trễ** (đủ cả ba): có `started_at`, chưa có `completed_at`, đã quá `scheduled_end_at`.
-
-- Không được dùng quy tắc "quá giờ mà chưa có `completed_at`" không kèm `started_at`: chưa có API nào ghi `completed_at`, nên mọi lịch đã qua giờ sẽ giữ khoang và kỹ thuật viên mãi.
-- Khi chưa có API ghi `started_at`, quy tắc ba điều kiện không lịch nào thoả, nên không chặn nhầm.
-
-**Câu hỏi: khoang đang trễ bị loại cho lịch bắt đầu trong bao lâu?** Ví dụ bây giờ 09:20, khoang 1 đáng lẽ xong lúc 09:00:
-
-| Khách đặt lúc | Xếp vào khoang 1? |
+| Lịch trong B | Khoang, kỹ thuật viên bị giữ đến |
 |---|---|
-| 09:22 | Không, xe cũ còn ở đó |
-| 09:45 | Rủi ro |
-| 15:30 | Được |
-| Ngày mai | Được |
+| Chưa bắt đầu | `scheduled_end_at` |
+| Đang làm, chưa quá giờ | `scheduled_end_at` |
+| Đang làm, quá giờ, còn trong mức cho phép | `scheduled_end_at` + mức cho phép |
+| Đang làm, quá cả mức cho phép | bây giờ + mức cho phép |
 
-**Đề xuất:** 1 giờ tính từ hiện tại (phương án khác: 30 phút). Lịch bắt đầu trước 10:20 không xếp vào khoang hay kỹ thuật viên đang trễ, từ 10:20 thì bình thường. Còn khoang, người khác rảnh thì khách vẫn đặt được. Con số là giả định, chưa có số liệu.
+- Mức cho phép: thời lượng đã đặt của lịch B × 1/3 nếu dưới 30 phút, × 1/2 nếu từ 30 phút, làm tròn lên phút. Đây là giả định.
+- Lịch đã hoàn thành giữ đến giờ sớm hơn giữa `scheduled_end_at` và `completed_at`.
+- `409 SLOT_UNAVAILABLE` nói rõ thiếu gì: `No service bay is available at that time`, `No technician is available at that time`, thiếu cả hai thì `No service bay or technician is available at that time`.
+- A bị chồng khi A bắt đầu trước mốc giữ và kết thúc sau giờ bắt đầu của B. Khoảng `[)`.
+- Chỉ áp dụng cho khoang và kỹ thuật viên. Xe đang trễ vẫn đặt tiếp được (khối 4.6).
+- Làm ngay trong 4.7 vì `started_at`, `completed_at` đã có trong database; API ghi hai cột này làm sau, test gán trực tiếp.
+- Chỉ nằm ở service vì phụ thuộc giờ hiện tại; ràng buộc database không đổi.
+
+Ví dụ B là lịch 08:00–09:00, chưa xong (được trễ 30 phút):
+
+| Bây giờ | Giữ đến | A đặt 09:15 | A đặt 10:00 |
+|---|---|---|---|
+| 08:40 | 09:00 | Được | Được |
+| 09:10 | 09:30 | Không | Được |
+| 09:50 | 10:20 | Đã qua giờ | Không |
+
+Kế hoạch hiện thực ở mục 5c.
 
 ### Thứ tự kiểm tra (đã chốt)
 
@@ -338,6 +345,49 @@ where: {
 | 4. Kiểm thử | Xong | Integration 30/30: chồng giờ, biển số gõ kiểu khác, đại lý khác, nối tiếp, xe khác, hoàn thành sớm, đã huỷ. Unit 108/108, `npm test` 7/7 |
 
 Request đồng thời do ràng buộc database chặn; đổi lỗi đó thành `409` làm ở bước 5 cùng với lưu lịch.
+
+## 5c. Quá trình hiện thực khối 4.7 (từ quy tắc đến endpoint)
+
+Quy tắc ở mục 4b, "Khối 4.7". Làm lần lượt, dừng để review sau mỗi phần. Không cần migration.
+
+Kết quả của khối: hai danh sách khoang và kỹ thuật viên đang rảnh, để khối 4.8 chọn ngẫu nhiên.
+
+Cách làm (đã chốt): database chỉ lấy lịch có thể trùng, ứng dụng áp quy tắc. Sau khi viết xong, kiểm tra truy vấn bằng `EXPLAIN ANALYZE`.
+
+**Thứ tự làm (đã đổi):** phần 2 trước; hàm ở phần 1 viết khi service cần đến (đầu phần 3).
+
+### Phần 1. Hàm tính mốc giữ: `src/lib/utils/occupancy.ts`
+- [x] `getHeldUntil(appointment, now)`: nhận `scheduled_start_at`, `scheduled_end_at`, `started_at`, `completed_at`.
+  - Đã hoàn thành: giờ sớm hơn giữa `scheduled_end_at` và `completed_at`.
+  - Chưa bắt đầu, hoặc đang làm chưa quá giờ: `scheduled_end_at`.
+  - Đang làm, quá giờ: `scheduled_end_at` + mức cho phép; nếu mốc đó đã qua thì `now` + mức cho phép.
+- [x] `overlaps(appointment, start, end, now)`: trùng khi `start < mốc giữ`, `end > scheduled_start_at` và `mốc giữ > scheduled_start_at` (khớp `GREATEST` trong ràng buộc database).
+- [x] Unit test: bốn dòng trong bảng quy tắc, hoàn thành sớm, hoàn thành trước giờ bắt đầu, lịch nối tiếp, mốc 29 và 30 phút, làm tròn lên phút.
+
+### Phần 2. Model: `src/models/appointment.model.ts`
+- [x] `findBays(dealership_id, start, end)` và `findQualifiedTechnicians(dealership_id, service_type_id, start, end)`, mỗi tài nguyên kèm các lịch có thể liên quan.
+- [x] Lịch có thể liên quan: chưa huỷ, `scheduled_start_at < end`, và (`scheduled_end_at > start` **hoặc** đang làm chưa hoàn thành). Vế sau để không bỏ sót ca đã quá giờ.
+
+### Phần 3. Service
+- [x] Lọc bỏ khoang, kỹ thuật viên có lịch trùng (dùng hàm phần 1). Có comment.
+- [x] Danh sách rỗng: `409 SLOT_UNAVAILABLE`, message theo quy tắc (thiếu khoang, thiếu thợ, cả hai).
+- [x] Thêm mã này vào Swagger. Còn tài nguyên thì vẫn trả `501` đến khi xong bước 5.
+
+### Phần 4. Kiểm thử
+- [x] Integration test trên database thật: hết khoang, hết thợ, cả hai, nối tiếp, hoàn thành sớm, đã huỷ, đang trễ (gán `started_at` trực tiếp), còn một khoang trống thì đi tiếp.
+- [x] Typecheck, build, `npm test`, unit, integration.
+
+### Nhật ký
+| Phần | Trạng thái | Kết quả kiểm chứng |
+|---|---|---|
+| 1. Hàm mốc giữ | Xong | `getHeldUntil`, `overlaps`, có unit test |
+| 2. Model | Xong | `findBays`, `findQualifiedTechnicians` |
+| 3. Service | Xong | `409 SLOT_UNAVAILABLE`, message theo tài nguyên thiếu |
+| 4. Kiểm thử | Xong | Integration 38/38, unit 120/120, `npm test` 7/7. Chưa chạy `EXPLAIN ANALYZE`: dữ liệu hiện quá nhỏ để kết luận |
+
+Giới hạn đã biết:
+- Kỹ thuật viên quên bấm hoàn thành thì khoang và người đó luôn bị giữ cho các lịch sát giờ, đến khi được bấm. Đã chốt **không** đặt mốc tự hết hạn: việc quên bấm được cho là hiếm, vì kỹ thuật viên cần bấm để công việc được tính (giả định). Mở rộng: admin đóng ca.
+- Hai request có thể cùng thấy một khoang trống. Ràng buộc database chặn, và việc chọn lại làm ở bước 5.
 
 ## 6. Mở rộng sau khi bản cơ bản hoàn thành (đã chốt)
 

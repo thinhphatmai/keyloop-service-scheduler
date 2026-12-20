@@ -2,7 +2,15 @@ import { randomBytes, randomInt } from 'node:crypto'
 import { once } from 'node:events'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { app } from '../../../src/app.js'
 import { env } from '../../../src/config/env.js'
 import { getPrismaClient } from '../../../src/infra/prisma.js'
@@ -324,6 +332,170 @@ describe('POST /api/appointments access', () => {
       await bookExisting({ canceled_at: new Date() })
 
       await expect(request('09:30')).resolves.toMatchObject(passed)
+    })
+  })
+
+  describe('when the bays or technicians are taken', () => {
+    // A technician without the skill and a second bay let one side stay busy
+    // while the other stays free.
+    const spare = { technician: 0, user: 0, bay: 0 }
+
+    beforeAll(async () => {
+      const prisma = getPrismaClient()
+      const user = await prisma.user.create({
+        data: {
+          full_name: 'Unqualified technician',
+          phone_number: `09${String(randomInt(1_000_000_000_000)).padStart(12, '0')}`,
+          password_hash: 'unused',
+        },
+      })
+      spare.user = user.id
+      const technician = await prisma.technician.create({
+        data: { user_id: user.id, dealership_id: ids.dealership },
+      })
+      spare.technician = technician.id
+    })
+
+    afterEach(async () => {
+      vi.useRealTimers()
+      const prisma = getPrismaClient()
+      await prisma.appointment.deleteMany({
+        where: { dealership_id: ids.dealership },
+      })
+      await prisma.serviceBay.deleteMany({ where: { id: spare.bay } })
+    })
+
+    afterAll(async () => {
+      const prisma = getPrismaClient()
+      await prisma.technician.deleteMany({ where: { id: spare.technician } })
+      await prisma.user.deleteMany({ where: { id: spare.user } })
+    })
+
+    async function addSpareBay() {
+      const bay = await getPrismaClient().serviceBay.create({
+        data: { code: `SPARE-${suffix}`, dealership_id: ids.dealership },
+      })
+      spare.bay = bay.id
+      return bay.id
+    }
+
+    // Another vehicle, from 08:00 to 09:00 on the given date.
+    async function occupy(
+      date: string,
+      resources: { service_bay_id?: number; technician_id?: number } = {},
+      times: {
+        started_at?: Date
+        completed_at?: Date
+        canceled_at?: Date
+      } = {},
+    ) {
+      const prisma = getPrismaClient()
+      const customer = await prisma.customer.findUniqueOrThrow({
+        where: { user_id: customer_user_id },
+      })
+      await prisma.appointment.create({
+        data: {
+          customer_id: customer.id,
+          vehicle_license_plate: '30A99999',
+          service_type_id: ids.service_type,
+          dealership_id: ids.dealership,
+          service_bay_id: ids.bay,
+          technician_id: ids.technician,
+          scheduled_start_at: new Date(`${date}T08:00:00+07:00`),
+          scheduled_end_at: new Date(`${date}T09:00:00+07:00`),
+          ...resources,
+          ...times,
+        },
+      })
+    }
+
+    function request(date: string, time: string) {
+      return post('customer', customer_user_id, {
+        scheduled_date: date,
+        scheduled_start_time: time,
+      })
+    }
+
+    const unavailable = (missing: string) => ({
+      status: 409,
+      body: {
+        error: {
+          code: 'SLOT_UNAVAILABLE',
+          message: `No ${missing} is available at that time`,
+        },
+      },
+    })
+    const passed = { status: 501 }
+
+    it('says when only the service bay is missing', async () => {
+      const date = bookableDate()
+      await occupy(date, { technician_id: spare.technician })
+
+      await expect(request(date, '08:30')).resolves.toMatchObject(
+        unavailable('service bay'),
+      )
+    })
+
+    it('says when only the technician is missing', async () => {
+      const date = bookableDate()
+      await occupy(date, { service_bay_id: await addSpareBay() })
+
+      await expect(request(date, '08:30')).resolves.toMatchObject(
+        unavailable('technician'),
+      )
+    })
+
+    it('says when both are missing, but not back to back', async () => {
+      const date = bookableDate()
+      await occupy(date)
+
+      await expect(request(date, '08:30')).resolves.toMatchObject(
+        unavailable('service bay or technician'),
+      )
+      await expect(request(date, '09:00')).resolves.toMatchObject(passed)
+    })
+
+    it.each([
+      ['completed early', { completed_at: '08:20' }],
+      ['canceled', { canceled_at: '07:00' }],
+    ])('frees both when the appointment is %s', async (_case, change) => {
+      const date = bookableDate()
+      const [[column, time]] = Object.entries(change) as [[string, string]]
+      await occupy(date, {}, { [column]: new Date(`${date}T${time}:00+07:00`) })
+
+      await expect(request(date, '08:30')).resolves.toMatchObject(passed)
+    })
+
+    // 2030-01-07 is a Monday. Only the clock the code reads is faked.
+    const monday = '2030-01-07'
+    const at = (time: string) => new Date(`${monday}T${time}:00+07:00`)
+    function setNow(time: string) {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(at(time))
+    }
+
+    it.each([
+      // now, still taken at, free again at
+      ['09:10', '09:15', '09:30'],
+      ['09:50', '10:00', '10:20'],
+    ])(
+      'keeps an overrunning job blocking when it is %s',
+      async (now, taken, free) => {
+        await occupy(monday, {}, { started_at: at('08:00') })
+        setNow(now)
+
+        await expect(request(monday, taken)).resolves.toMatchObject(
+          unavailable('service bay or technician'),
+        )
+        await expect(request(monday, free)).resolves.toMatchObject(passed)
+      },
+    )
+
+    it('does not treat a job that never started as running late', async () => {
+      await occupy(monday)
+      setNow('09:10')
+
+      await expect(request(monday, '09:15')).resolves.toMatchObject(passed)
     })
   })
 })

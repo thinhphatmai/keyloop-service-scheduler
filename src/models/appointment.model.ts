@@ -48,3 +48,54 @@ export async function hasVehicleConflict(
 
   return appointment !== null
 }
+
+// The appointments that might keep a bay or technician busy in [start, end).
+// This only narrows the rows down; the service decides which ones really do.
+function possiblyBlocking(start: Date, end: Date) {
+  return {
+    where: {
+      canceled_at: null,
+      scheduled_start_at: { lt: end },
+      OR: [
+        { scheduled_end_at: { gt: start } },
+        // Started and not completed: it may be running past its end.
+        { started_at: { not: null }, completed_at: null },
+      ],
+    },
+    select: {
+      scheduled_start_at: true,
+      scheduled_end_at: true,
+      started_at: true,
+      completed_at: true,
+    },
+  }
+}
+
+export function findBays(dealership_id: number, start: Date, end: Date) {
+  return getPrismaClient().serviceBay.findMany({
+    where: { dealership_id },
+    select: {
+      id: true,
+      code: true,
+      appointments: possiblyBlocking(start, end),
+    },
+  })
+}
+
+// Technicians at the dealership who can perform the service, free or not.
+export function findQualifiedTechnicians(
+  dealership_id: number,
+  service_type_id: number,
+  start: Date,
+  end: Date,
+) {
+  return getPrismaClient().technician.findMany({
+    where: { dealership_id, service_types: { some: { service_type_id } } },
+    select: {
+      id: true,
+      // The booking response shows who was assigned.
+      user: { select: { full_name: true } },
+      appointments: possiblyBlocking(start, end),
+    },
+  })
+}
