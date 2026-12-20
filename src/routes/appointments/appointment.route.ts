@@ -1,0 +1,48 @@
+import { Router } from 'express'
+import { createAppointment } from '../../controllers/appointment.controller.js'
+import { AppointmentSchema } from '../../lib/types/appointment.type.js'
+import { requireAuth, requireRole } from '../../middlewares/auth.middleware.js'
+import { validateDto } from '../../middlewares/validate.middleware.js'
+
+export const appointmentRouter = Router()
+
+appointmentRouter.post(
+  '/appointments',
+  requireAuth,
+  requireRole('customer'),
+  validateDto(AppointmentSchema),
+  createAppointment,
+  /* #swagger.tags = ['Appointments']
+     #swagger.summary = 'Book a service appointment (not implemented yet)'
+     #swagger.security = [{ "bearerAuth": [] }]
+     #swagger.requestBody = {
+       required: true,
+       content: {
+         'application/json': {
+           schema: {
+             type: 'object',
+             required: ['dealership_id', 'service_type_id', 'vehicle_license_plate', 'scheduled_date', 'scheduled_start_time'],
+             properties: {
+               dealership_id: { type: 'integer', minimum: 1 },
+               service_type_id: { type: 'integer', minimum: 1 },
+               vehicle_license_plate: { type: 'string', maxLength: 32, description: 'Vietnamese plate' },
+               scheduled_date: { type: 'string', format: 'date', description: 'Workshop date (Asia/Ho_Chi_Minh)' },
+               scheduled_start_time: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'Workshop time, HH:mm (Asia/Ho_Chi_Minh)' }
+             }
+           },
+           example: {
+             dealership_id: 1,
+             service_type_id: 2,
+             vehicle_license_plate: '51A-123.45',
+             scheduled_date: '2026-12-21',
+             scheduled_start_time: '09:00'
+           }
+         }
+       }
+     }
+     #swagger.responses[400] = { description: 'Invalid JSON or request body (VALIDATION_DTO_FAILED)' }
+     #swagger.responses[401] = { description: 'Missing, invalid or expired access token (UNAUTHORIZED)' }
+     #swagger.responses[403] = { description: 'The user is not a customer (FORBIDDEN)' }
+     #swagger.responses[501] = { description: 'Booking is not available yet (NOT_IMPLEMENTED)' }
+  */
+)

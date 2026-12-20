@@ -21,6 +21,17 @@ export function toWorkshopIso(date: Date): string {
   return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}:${part('second')}${offset}`
 }
 
+// The instant at which the workshop clock shows the given date (YYYY-MM-DD) and
+// time (HH:mm).
+export function fromWorkshopTime(date: string, time: string): Date {
+  const local = `${date}T${time}:00`
+  const offsetAt = (instant: Date) => toWorkshopIso(instant).slice(-6)
+  const guess = new Date(`${local}${offsetAt(new Date(`${local}Z`))}`)
+
+  // Read the offset again at the result, in case the zone changed it in between.
+  return new Date(`${local}${offsetAt(guess)}`)
+}
+
 // Shared by all dealerships. The workshop is closed on Sundays.
 const opening_time = '07:30:00'
 const closing_time = '17:00:00'
