@@ -14,7 +14,7 @@ Quy tắc nghiệp vụ gốc nằm trong `BOOKING-WORKFLOW-VI.md`.
 4. Tìm khoang trống và kỹ thuật viên đủ chuyên môn còn rảnh.
 5. Chọn ngẫu nhiên, xác suất đều, một khoang và một kỹ thuật viên trong số đang rảnh (đã chốt, thay quy tắc ít phút nhất).
 6. Lưu lịch. Bước 4–6 chạy trong khoá theo đại lý, nên không cần thử lại (mục 5d).
-7. Vẫn không được thì báo giờ không khả dụng. Giờ gợi ý làm sau (mục 6).
+7. Vẫn không được thì báo giờ không khả dụng. Gợi ý giờ là tính năng phát triển trong tương lai (mục 6).
 
 Bước 4 chỉ để chọn tài nguyên. Việc chống đặt trùng do hai ràng buộc exclusion trong database đảm nhiệm, vì hai request đồng thời có thể cùng thấy một khoang đang trống.
 
@@ -77,7 +77,7 @@ Biển số trong response: cắt hai đầu, gộp nhiều khoảng trắng th�
 | 409 | `SLOT_UNAVAILABLE` | Hết khoang hoặc kỹ thuật viên. Bản đầu chỉ báo hết chỗ (đã chốt) |
 | 409 | `VEHICLE_ALREADY_BOOKED` | Xe đã có lịch chồng giờ (câu 2) |
 
-`SERVICE_NOT_OFFERED` không kèm giờ gợi ý, vì không giờ nào đặt được.
+`SERVICE_NOT_OFFERED` sẽ không kèm giờ gợi ý kể cả khi có tính năng này, vì không giờ nào đặt được.
 
 ## 4. Các điểm cần chốt
 
@@ -420,8 +420,8 @@ Kết quả B4: integration 46/46, bộ đồng thời chạy lặp nhiều lầ
 
 ## 6. Mở rộng sau khi bản cơ bản hoàn thành (đã chốt)
 
-- `409 SLOT_UNAVAILABLE`: gợi ý giờ gần nhất còn trống (`details.suggested_start_at`). Đây là quy tắc đã chốt trong `BOOKING-WORKFLOW-VI.md`, chỉ lùi thời điểm làm, không bỏ.
-- `422 OUTSIDE_WORKING_HOURS`: gợi ý giờ gần nhất còn trống.
+- `409 SLOT_UNAVAILABLE`: gợi ý giờ gần nhất còn trống (`details.suggested_start_at`). Tính năng phát triển trong tương lai, không làm trong bài nộp. Quy tắc đã chốt trong `BOOKING-WORKFLOW-VI.md`.
+- `422 OUTSIDE_WORKING_HOURS`: gợi ý giờ gần nhất còn trống. Cũng là tính năng trong tương lai.
 - Log mỗi lần đặt lịch (mục 4b, câu 8). Đã làm.
 - Idempotency cho request đặt lịch (mục 4b).
 - Cảnh báo lịch kế tiếp có nguy cơ trễ.

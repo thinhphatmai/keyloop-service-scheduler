@@ -9,8 +9,7 @@ Backend implementation project for Scenario A of the Keyloop coding challenge. T
 - The system assigns a service bay and a technician from the selected dealership. The technician must be qualified for the requested service.
 - Two confirmed appointments may share a bay or technician when their time windows do not overlap. One appointment may start exactly when the previous one ends.
 - A vehicle cannot have overlapping appointments, at any dealership. An appointment completed early releases its bay, technician and vehicle from the completion time.
-- If the requested time cannot be booked, the system suggests the earliest available start after it at the same dealership, if one exists. A suggestion does not reserve resources.
-- In the planned cancellation flow, customers can cancel their own appointments before the scheduled start if service has not started. The canceled appointment stays in history and releases both resources.
+- Customers can cancel their own appointments before the scheduled end if service has not started. The canceled appointment stays in history and releases the bay, technician, and vehicle.
 
 ## Architecture
 
@@ -199,4 +198,10 @@ Swagger Autogen reads route annotations and writes `src/generated/swagger.json`.
 
 ## Project status
 
-The API includes health, customer registration, login, `GET /api/auth/me`, public dealership and service type catalogs, appointment booking and cancellation, and endpoints for assigned technicians to start and complete a job. Integration tests cover booking, concurrent requests, and the start and completion transitions. Suggested booking times and the AI Collaboration Narrative are planned.
+The API includes health, customer registration, login, `GET /api/auth/me`, public dealership and service type catalogs, appointment booking and cancellation, and endpoints for assigned technicians to start and complete a job. Integration tests cover booking, concurrent requests, and the start and completion transitions.
+
+The AI Collaboration Narrative is planned.
+
+### Future development
+
+Suggested booking times are not implemented. When a requested time cannot be booked, a later version would suggest the earliest available start after it at the same dealership, if one exists. A suggestion would not reserve resources.
