@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 328" width="840" height="328" role="img" aria-labelledby="title desc">
+  <title id="title">Kiến trúc tổng thể của hệ thống đặt lịch dịch vụ ô tô</title>
+  <desc id="desc">Client giả lập gọi REST API của một ứng dụng backend. Ba nhóm chức năng tài khoản, danh mục và lịch hẹn dùng chung cơ sở dữ liệu PostgreSQL.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#52677a"/></marker>
+  </defs>
+  <rect width="840" height="328" rx="14" fill="#f7f9fb"/>
+  <g font-family="Arial, sans-serif" fill="#173248">
+    <rect x="16" y="108" width="158" height="110" rx="9" fill="white" stroke="#97aab8"/>
+    <text x="32" y="143" font-size="18" font-weight="bold">Client giả lập</text>
+    <text x="32" y="173" font-size="15">cURL</text>
+    <text x="32" y="195" font-size="15">Swagger UI</text>
+    <path d="M174 163h83" stroke="#52677a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="216" y="150" text-anchor="middle" font-size="13">REST API</text>
+
+    <rect x="263" y="17" width="295" height="294" rx="11" fill="#edf4f5" stroke="#568488" stroke-width="1.5"/>
+    <text x="281" y="49" font-size="20" font-weight="bold">Backend đặt lịch</text>
+    <g fill="white" stroke="#b5cdd0">
+      <rect x="280" y="67" width="261" height="68" rx="6"/>
+      <rect x="280" y="148" width="261" height="68" rx="6"/>
+    </g>
+    <rect x="280" y="229" width="261" height="66" rx="6" fill="#176568"/>
+    <g font-size="17" font-weight="bold">
+      <text x="295" y="94">Tài khoản và xác thực</text>
+      <text x="295" y="175">Danh mục</text>
+      <text x="295" y="256" fill="white">Lịch hẹn</text>
+    </g>
+    <g font-size="14">
+      <text x="295" y="117">Đăng ký, đăng nhập, nhận diện vai trò</text>
+      <text x="295" y="198">Tra cứu đại lý và loại dịch vụ</text>
+      <text x="295" y="279" fill="white">Phân công và ghi nhận tiến độ dịch vụ</text>
+    </g>
+    <path d="M558 163h84" stroke="#52677a" stroke-width="2" marker-end="url(#arrow)"/>
+    <text x="600" y="150" text-anchor="middle" font-size="13">Đọc / ghi</text>
+    <rect x="648" y="98" width="176" height="130" rx="9" fill="white" stroke="#97aab8"/>
+    <text x="663" y="132" font-weight="bold" font-size="18">PostgreSQL</text>
+    <g font-size="14">
+      <text x="663" y="161">Lưu dữ liệu dùng chung</text>
+      <text x="663" y="185">Ràng buộc chống</text>
+      <text x="663" y="205">trùng lịch</text>
+    </g>
+  </g>
+</svg>

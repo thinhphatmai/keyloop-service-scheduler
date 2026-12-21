@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1212 532" width="1212" height="532" role="img" aria-labelledby="title desc">
+<title id="title">Cấu trúc các bảng của hệ thống đặt lịch</title>
+<desc id="desc">Mười bảng, nhóm theo tài khoản, địa điểm, dịch vụ và lịch hẹn. Mỗi bảng liệt kê tên cột, kiểu dữ liệu và khóa.</desc>
+<rect width="1212" height="532" rx="16" fill="#f1f5f9"/>
+<g font-family="Arial, sans-serif" fill="#183044">
+<text x="22" y="38" font-size="17" font-weight="700">Tài khoản và vai trò</text>
+<g data-table="users">
+<rect x="22" y="61" width="280" height="153" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M22 94V69Q22 61 30 61H294Q302 61 302 69V94Z" fill="#264760"/>
+<text x="34" y="83" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">users</text>
+<rect x="23" y="94" width="278" height="29" fill="#f7fafd"/>
+<text x="32" y="113" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="243" y="113" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="294" y="113" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="32" y="142" font-family="Menlo, monospace" font-size="11.6">full_name</text>
+<text x="243" y="142" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(64)</text>
+<rect x="23" y="152" width="278" height="29" fill="#f7fafd"/>
+<text x="32" y="171" font-family="Menlo, monospace" font-size="11.6">phone_number</text>
+<text x="243" y="171" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(14)</text>
+<text x="294" y="171" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">UQ</text>
+<text x="32" y="200" font-family="Menlo, monospace" font-size="11.6">password_hash</text>
+<text x="243" y="200" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(255)</text>
+</g>
+<g data-table="customers">
+<rect x="22" y="229" width="280" height="95" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M22 262V237Q22 229 30 229H294Q302 229 302 237V262Z" fill="#264760"/>
+<text x="34" y="251" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">customers</text>
+<rect x="23" y="262" width="278" height="29" fill="#f7fafd"/>
+<text x="32" y="281" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="243" y="281" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="294" y="281" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="32" y="310" font-family="Menlo, monospace" font-size="11.6">user_id</text>
+<text x="243" y="310" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="294" y="310" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK · UQ</text>
+</g>
+<g data-table="admins">
+<rect x="22" y="339" width="280" height="95" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M22 372V347Q22 339 30 339H294Q302 339 302 347V372Z" fill="#264760"/>
+<text x="34" y="361" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">admins</text>
+<rect x="23" y="372" width="278" height="29" fill="#f7fafd"/>
+<text x="32" y="391" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="243" y="391" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="294" y="391" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="32" y="420" font-family="Menlo, monospace" font-size="11.6">user_id</text>
+<text x="243" y="420" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="294" y="420" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK · UQ</text>
+</g>
+<text x="318" y="38" font-size="17" font-weight="700">Địa điểm và tài nguyên</text>
+<g data-table="zones">
+<rect x="318" y="61" width="280" height="95" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M318 94V69Q318 61 326 61H590Q598 61 598 69V94Z" fill="#264760"/>
+<text x="330" y="83" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">zones</text>
+<rect x="319" y="94" width="278" height="29" fill="#f7fafd"/>
+<text x="328" y="113" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="539" y="113" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="590" y="113" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="328" y="142" font-family="Menlo, monospace" font-size="11.6">name</text>
+<text x="539" y="142" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(50)</text>
+<text x="590" y="142" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">UQ</text>
+</g>
+<g data-table="dealerships">
+<rect x="318" y="171" width="280" height="153" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M318 204V179Q318 171 326 171H590Q598 171 598 179V204Z" fill="#264760"/>
+<text x="330" y="193" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">dealerships</text>
+<rect x="319" y="204" width="278" height="29" fill="#f7fafd"/>
+<text x="328" y="223" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="539" y="223" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="590" y="223" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="328" y="252" font-family="Menlo, monospace" font-size="11.6">name</text>
+<text x="539" y="252" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(64)</text>
+<rect x="319" y="262" width="278" height="29" fill="#f7fafd"/>
+<text x="328" y="281" font-family="Menlo, monospace" font-size="11.6">address</text>
+<text x="539" y="281" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(255)</text>
+<text x="328" y="310" font-family="Menlo, monospace" font-size="11.6">zone_id</text>
+<text x="539" y="310" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="590" y="310" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+</g>
+<g data-table="service_bays">
+<rect x="318" y="339" width="280" height="124" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M318 372V347Q318 339 326 339H590Q598 339 598 347V372Z" fill="#264760"/>
+<text x="330" y="361" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">service_bays</text>
+<rect x="319" y="372" width="278" height="29" fill="#f7fafd"/>
+<text x="328" y="391" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="539" y="391" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="590" y="391" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="328" y="420" font-family="Menlo, monospace" font-size="11.6">code</text>
+<text x="539" y="420" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(64)</text>
+<rect x="319" y="430" width="278" height="29" fill="#f7fafd"/>
+<text x="328" y="449" font-family="Menlo, monospace" font-size="11.6">dealership_id</text>
+<text x="539" y="449" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="590" y="449" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+</g>
+<text x="614" y="38" font-size="17" font-weight="700">Dịch vụ và chuyên môn</text>
+<g data-table="service_types">
+<rect x="614" y="61" width="280" height="124" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M614 94V69Q614 61 622 61H886Q894 61 894 69V94Z" fill="#264760"/>
+<text x="626" y="83" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">service_types</text>
+<rect x="615" y="94" width="278" height="29" fill="#f7fafd"/>
+<text x="624" y="113" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="835" y="113" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="886" y="113" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="624" y="142" font-family="Menlo, monospace" font-size="11.6">name</text>
+<text x="835" y="142" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(255)</text>
+<rect x="615" y="152" width="278" height="29" fill="#f7fafd"/>
+<text x="624" y="171" font-family="Menlo, monospace" font-size="11.6">duration_minutes</text>
+<text x="835" y="171" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+</g>
+<g data-table="technicians">
+<rect x="614" y="200" width="280" height="153" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M614 233V208Q614 200 622 200H886Q894 200 894 208V233Z" fill="#264760"/>
+<text x="626" y="222" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">technicians</text>
+<rect x="615" y="233" width="278" height="29" fill="#f7fafd"/>
+<text x="624" y="252" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="835" y="252" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="886" y="252" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="624" y="281" font-family="Menlo, monospace" font-size="11.6">user_id</text>
+<text x="835" y="281" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="886" y="281" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK · UQ</text>
+<rect x="615" y="291" width="278" height="29" fill="#f7fafd"/>
+<text x="624" y="310" font-family="Menlo, monospace" font-size="11.6">dealership_id</text>
+<text x="835" y="310" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="886" y="310" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+<text x="624" y="339" font-family="Menlo, monospace" font-size="11.6">level</text>
+<text x="835" y="339" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">technician_level</text>
+</g>
+<g data-table="technician_service_types">
+<rect x="614" y="368" width="280" height="95" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M614 401V376Q614 368 622 368H886Q894 368 894 376V401Z" fill="#264760"/>
+<text x="626" y="390" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">technician_service_types</text>
+<rect x="615" y="401" width="278" height="29" fill="#f7fafd"/>
+<text x="624" y="420" font-family="Menlo, monospace" font-size="11.6">technician_id</text>
+<text x="835" y="420" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="886" y="420" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK · FK</text>
+<text x="624" y="449" font-family="Menlo, monospace" font-size="11.6">service_type_id</text>
+<text x="835" y="449" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="886" y="449" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK · FK</text>
+</g>
+<text x="910" y="38" font-size="17" font-weight="700">Lịch hẹn</text>
+<g data-table="appointments">
+<rect x="910" y="61" width="280" height="414" rx="8" fill="white" stroke="#b6c8d6"/>
+<path d="M910 94V69Q910 61 918 61H1182Q1190 61 1190 69V94Z" fill="#146762"/>
+<text x="922" y="83" font-family="Menlo, monospace" font-size="14" font-weight="700" fill="white">appointments</text>
+<rect x="911" y="94" width="278" height="29" fill="#f7fafd"/>
+<text x="920" y="113" font-family="Menlo, monospace" font-size="11.6">id</text>
+<text x="1143" y="113" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="1182" y="113" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">PK</text>
+<text x="920" y="142" font-family="Menlo, monospace" font-size="11.6">customer_id</text>
+<text x="1143" y="142" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="1182" y="142" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+<rect x="911" y="152" width="278" height="29" fill="#f7fafd"/>
+<text x="920" y="171" font-family="Menlo, monospace" font-size="11.6">vehicle_license_plate</text>
+<text x="1143" y="171" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">varchar(32)</text>
+<text x="920" y="200" font-family="Menlo, monospace" font-size="11.6">service_type_id</text>
+<text x="1143" y="200" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="1182" y="200" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+<rect x="911" y="210" width="278" height="29" fill="#f7fafd"/>
+<text x="920" y="229" font-family="Menlo, monospace" font-size="11.6">dealership_id</text>
+<text x="1143" y="229" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="1182" y="229" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+<text x="920" y="258" font-family="Menlo, monospace" font-size="11.6">service_bay_id</text>
+<text x="1143" y="258" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="1182" y="258" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+<rect x="911" y="268" width="278" height="29" fill="#f7fafd"/>
+<text x="920" y="287" font-family="Menlo, monospace" font-size="11.6">technician_id</text>
+<text x="1143" y="287" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">integer</text>
+<text x="1182" y="287" text-anchor="end" font-size="10.6" font-weight="700" fill="#146762">FK</text>
+<text x="920" y="316" font-family="Menlo, monospace" font-size="11.6">scheduled_start_at</text>
+<text x="1143" y="316" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">timestamptz</text>
+<rect x="911" y="326" width="278" height="29" fill="#f7fafd"/>
+<text x="920" y="345" font-family="Menlo, monospace" font-size="11.6">scheduled_end_at</text>
+<text x="1143" y="345" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">timestamptz</text>
+<text x="920" y="374" font-family="Menlo, monospace" font-size="11.6">started_at</text>
+<text x="1143" y="374" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">timestamptz</text>
+<rect x="911" y="384" width="278" height="29" fill="#f7fafd"/>
+<text x="920" y="403" font-family="Menlo, monospace" font-size="11.6">completed_at</text>
+<text x="1143" y="403" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">timestamptz</text>
+<text x="920" y="432" font-family="Menlo, monospace" font-size="11.6">canceled_at</text>
+<text x="1143" y="432" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">timestamptz</text>
+<rect x="911" y="442" width="278" height="29" fill="#f7fafd"/>
+<text x="920" y="461" font-family="Menlo, monospace" font-size="11.6">created_at</text>
+<text x="1143" y="461" text-anchor="end" font-family="Menlo, monospace" font-size="10.7" fill="#426178">timestamptz</text>
+</g>
+<text x="22" y="507" font-size="13" fill="#36556a">PK: khóa chính  ·  FK: khóa ngoại  ·  UQ: cột có ràng buộc duy nhất</text>
+</g></svg>
