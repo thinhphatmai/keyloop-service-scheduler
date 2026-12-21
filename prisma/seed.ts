@@ -3,8 +3,8 @@ import { env } from '../src/config/env.js'
 import { getPrismaClient } from '../src/infra/prisma.js'
 import { hashPassword } from '../src/lib/utils/password.js'
 
-// Type a password before running, then clear it again. Never commit it.
-const SEED_PASSWORD: string = ''
+// The password of every sample account. Set it in .env.development.
+const SEED_PASSWORD = process.env.SEED_PASSWORD ?? ''
 
 const zone_name = 'District 1'
 
@@ -83,7 +83,9 @@ async function main() {
   assertDevDatabase()
   // The login endpoint rejects passwords longer than 16 characters.
   if (SEED_PASSWORD.length < 8 || SEED_PASSWORD.length > 16) {
-    throw new Error('Set SEED_PASSWORD (8 to 16 characters) in prisma/seed.ts')
+    throw new Error(
+      'Set SEED_PASSWORD (8 to 16 characters) in .env.development',
+    )
   }
 
   const prisma = getPrismaClient()
