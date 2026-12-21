@@ -140,6 +140,10 @@ Use the public catalog endpoints to look up dealership and service type IDs. `GE
 
 The two endpoints share a limit of 45 requests per minute per client IP. A booking screen needs two requests, so this allows about 22 screen loads a minute from one shared network; it is an assumption to revisit with real traffic data. Above the limit they return HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The counter is kept in memory, so it resets on restart and is not shared between instances.
 
+### Booking limit
+
+`POST /api/appointments` accepts 10 well-formed requests per 15 minutes per customer, including ones refused as unavailable, then returns HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The number is an assumption. It slows down spam but does not stop someone from holding slots over time or across several accounts. The counter is held in memory, so it resets on restart and is not shared between instances.
+
 ### Cancel an appointment
 
 Send `PATCH /api/appointments/:appointment_id/cancel` with the customer's bearer token and no request body. It works on the customer's own appointment while the job has not started and the scheduled end has not been reached, even after the scheduled start. The bay, technician and vehicle are released at once, and repeating the request returns the recorded `canceled_at`. Otherwise it returns HTTP 409, or HTTP 404 for an appointment that is not theirs.

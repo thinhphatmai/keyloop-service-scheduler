@@ -53,4 +53,25 @@ describe('createRateLimiter', () => {
 
     expect(next).toHaveBeenCalledTimes(3)
   })
+
+  it('counts by the given key instead of the IP', () => {
+    const limiter = createRateLimiter(1, 60_000, (_request, response) =>
+      String(response.locals.user_id),
+    )
+    const next = vi.fn()
+    const call = (ip: string, user_id: number) =>
+      limiter(
+        { ip } as Request,
+        { locals: { user_id } } as unknown as Response,
+        next,
+      )
+
+    call('1.1.1.1', 1)
+    call('1.1.1.1', 2)
+
+    expect(() => call('2.2.2.2', 1)).toThrow(
+      expect.objectContaining({ status_code: 429 }),
+    )
+    expect(next).toHaveBeenCalledTimes(2)
+  })
 })

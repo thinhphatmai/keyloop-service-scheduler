@@ -2,11 +2,27 @@ import { randomBytes, randomInt } from 'node:crypto'
 import { once } from 'node:events'
 import type { Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 import { app } from '../../../src/app.js'
 import { env } from '../../../src/config/env.js'
 import { getPrismaClient } from '../../../src/infra/prisma.js'
 import { signAccessToken } from '../../../src/lib/utils/token.js'
+
+// These tests book far more than the limit with one customer. The limit has its
+// own test in booking-rate-limit.integration.test.ts.
+vi.mock('../../../src/middlewares/rate-limit.middleware.js', () => ({
+  createRateLimiter:
+    () => (_request: unknown, _response: unknown, next: () => void) =>
+      next(),
+}))
 
 // Each test creates its own dealership, sends requests at the same time and
 // checks both the answers and what was saved.

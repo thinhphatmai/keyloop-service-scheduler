@@ -10,11 +10,22 @@ import {
   AppointmentIdSchema,
   AppointmentSchema,
 } from '../../lib/types/appointment.type.js'
+import type { AuthContext } from '../../lib/types/auth.type.js'
+import { createRateLimiter } from '../../middlewares/rate-limit.middleware.js'
 import { requireAuth, requireRole } from '../../middlewares/auth.middleware.js'
 import { logOptions } from '../../middlewares/request-log.middleware.js'
 import { validateDto } from '../../middlewares/validate.middleware.js'
 
 export const appointmentRouter = Router()
+
+// Per customer, not per IP: many customers can share one network, and one
+// customer can change address. The number is an assumption; it limits spam, not
+// the number of slots someone can hold over time.
+const bookingRateLimit = createRateLimiter(
+  10,
+  15 * 60 * 1000,
+  (_request, response) => String((response.locals.auth as AuthContext).user_id),
+)
 
 appointmentRouter.patch(
   '/appointments/:appointment_id/start',
@@ -122,6 +133,8 @@ appointmentRouter.post(
   requireAuth,
   requireRole('customer'),
   validateDto(AppointmentSchema),
+  // After validation, so that only well-formed requests are counted.
+  bookingRateLimit,
   createAppointment,
   /* #swagger.tags = ['Appointments']
      #swagger.summary = 'Book a service appointment'
@@ -175,6 +188,7 @@ appointmentRouter.post(
      #swagger.responses[401] = { description: 'Missing, invalid or expired access token (UNAUTHORIZED)' }
      #swagger.responses[403] = { description: 'The user is not a customer (FORBIDDEN)' }
      #swagger.responses[404] = { description: 'Unknown dealership or service type (DEALERSHIP_NOT_FOUND, SERVICE_TYPE_NOT_FOUND)' }
+     #swagger.responses[429] = { description: 'More than 10 booking requests in 15 minutes (TOO_MANY_REQUESTS), with a Retry-After header' }
      #swagger.responses[503] = { description: 'Database is temporarily unavailable (DATABASE_UNAVAILABLE)' }
      #swagger.responses[409] = { description: 'The vehicle already has an appointment at that time (VEHICLE_ALREADY_BOOKED), or nothing is free (SLOT_UNAVAILABLE)' }
      #swagger.responses[422] = { description: 'The dealership cannot perform this service (SERVICE_NOT_OFFERED), or the appointment does not fit in the opening hours (OUTSIDE_WORKING_HOURS)' }

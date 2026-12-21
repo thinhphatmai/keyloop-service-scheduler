@@ -167,7 +167,7 @@ Không. Giờ bắt đầu chỉ cần sau thời điểm gửi request. Khoản
 
 ### Câu 7. Có rate limit cho đặt lịch không? (đã chốt)
 
-10 request / 15 phút cho mỗi khách hàng (không theo IP), chỉ tính request đúng định dạng. Làm sau khi luồng đặt lịch chạy được.
+10 request / 15 phút cho mỗi khách hàng (không theo IP), chỉ tính request đúng định dạng, kể cả request bị `409` hoặc `422`. Chỉ áp dụng cho đặt lịch, không áp dụng cho huỷ, bắt đầu, hoàn thành. Đã làm.
 
 - Con số là giả định.
 - Giới hạn đã biết: chỉ chặn spam, không chặn giữ chỗ ảo. Mở rộng: giới hạn số lịch đang chờ của mỗi khách, xác thực OTP, đặt cọc.

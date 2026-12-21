@@ -19,6 +19,14 @@ import type { UserRole } from '../../../src/lib/types/auth.type.js'
 import { signAccessToken } from '../../../src/lib/utils/token.js'
 import { lockDealership } from '../../../src/models/appointment.model.js'
 
+// These tests book far more than the limit with one customer. The limit has its
+// own test in booking-rate-limit.integration.test.ts.
+vi.mock('../../../src/middlewares/rate-limit.middleware.js', () => ({
+  createRateLimiter:
+    () => (_request: unknown, _response: unknown, next: () => void) =>
+      next(),
+}))
+
 // A month ahead, moved off Sunday, so that the date stays bookable over time.
 function bookableDate() {
   const date = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
