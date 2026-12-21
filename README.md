@@ -1,240 +1,188 @@
 # Unified Service Scheduler
 
-Backend implementation project for Scenario A of the Keyloop coding challenge. The scheduler lets a customer request a service for a vehicle at a dealership and receive a confirmed appointment when a service bay and a qualified technician are both available for the full service duration.
+**Keyloop Coding Challenge · Scenario A**
 
-## Booking rules
+A customer requests service for a vehicle at a dealership. The API checks that a service bay and a qualified technician are both available for the full service duration, then saves the appointment with the customer, vehicle, bay, and technician. If either resource is unavailable, the API returns `409 SLOT_UNAVAILABLE`.
 
-- Customers book their own appointments. Each service type has a standard duration.
-- All dealerships use the same workshop hours, Monday to Saturday from 07:30 to 17:00 in Vietnam time. An appointment must fit entirely within those hours.
-- The system assigns a service bay and a technician from the selected dealership. The technician must be qualified for the requested service.
-- Two confirmed appointments may share a bay or technician when their time windows do not overlap. One appointment may start exactly when the previous one ends.
-- A vehicle cannot have overlapping appointments, at any dealership. An appointment completed early releases its bay, technician and vehicle from the completion time.
-- Customers can cancel their own appointments before the scheduled end if service has not started. The canceled appointment stays in history and releases the bay, technician, and vehicle.
+A TypeScript backend built with Node.js, Express, Prisma, and PostgreSQL. Try the API with cURL or Swagger UI, or see the [System Design Document](docs/system-design/SYSTEM-DESIGN.md) for the architecture, data flows, and booking rules.
 
-## Architecture
+[🚀 Run locally](#run-locally) · [🚗 Try the booking flow](#try-the-booking-flow) · [📘 API reference](#api-reference) · [🧪 Build and test](#build-and-test) · [🤝 AI Collaboration Narrative](#ai-collaboration-narrative)
 
-A mock client will call an Express REST API. A TypeScript service running on Node.js will validate requests, allocate resources, and persist confirmed appointments in PostgreSQL. Database constraints will protect against overlapping bookings when requests arrive concurrently.
+## Run locally
 
-- [Entity relationship diagram](docs/system-design/drafts/erd.mmd)
-- [Database schema in DBML](docs/system-design/drafts/schema.dbml)
+Use Node.js 24, npm 11, and Docker with the Compose plugin. Run the commands from the repository root.
 
-## Local development
-
-The starter was verified with Node.js 24 and npm 11. From the repository root, install the locked dependencies and start the API.
+### 1. Install and configure
 
 ```sh
 npm ci
-npm run dev
+cp -n .env.example .env.development
 ```
 
-The starter defaults to port 3000 and can run without a database. In a second terminal, check the API.
+Set the following values in `.env.development`. Keep `POSTGRES_USER` and set a local `POSTGRES_PASSWORD`. Docker Compose and Prisma use the same PostgreSQL settings. Values already set in the shell take precedence over the environment file when the API and Prisma load it.
 
-```sh
-curl -fsS http://localhost:3000/health
-```
+| Variable             | Local development value                                                             |
+| -------------------- | ----------------------------------------------------------------------------------- |
+| `PORT`               | `3000`                                                                              |
+| `POSTGRES_PORT`      | `5432`                                                                              |
+| `POSTGRES_DB`        | `keyloop_dev` (required by the seed script)                                         |
+| `JWT_SECRET`         | A random value of at least 32 characters. Generate one with `openssl rand -hex 32`. |
+| `SEED_PASSWORD`      | A password of 8–16 characters for the sample accounts                               |
+| `WORKSHOP_TIME_ZONE` | `Asia/Ho_Chi_Minh` by default                                                       |
 
-The health check returns HTTP 200 with `data.status` set to `ok` and a UTC timestamp in `data.timestamp`. The interactive Swagger UI is available at [http://localhost:3000/api-docs/](http://localhost:3000/api-docs/) outside production.
-
-### Environment files
-
-Use [`.env.example`](.env.example) as a template. Each command loads one environment file. Values already set in the process environment take precedence.
-
-| Command | Environment file | Local port example |
-| --- | --- | --- |
-| `npm run dev` | `.env.development` | `PORT=3000` |
-| `npm test`, `npm run test:unit`, `npm run test:integration` | `.env.test` | `PORT=3001` |
-| `npm start` | `.env` by default | `PORT=3000` |
-
-### Authentication secret
-
-Login needs `JWT_SECRET`, at least 32 characters, to sign access tokens. Set a separate random value in `.env.development` and `.env.test`, which the template leaves empty. This command generates one:
-
-```sh
-openssl rand -hex 32
-```
-
-Without a valid secret the API still starts, but login and protected routes return HTTP 503.
-
-### Local PostgreSQL
-
-Prisma CLI uses the same environment loader as Express. `npm run db:validate` checks the schema without a database connection. For local PostgreSQL 17, use [`.env.example`](.env.example) to set `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_PORT`, and `POSTGRES_DB` in each environment file. Prisma derives the local connection URL from those same values. Set `DATABASE_URL` in the deployment environment when running outside development and test.
-
-The [Prisma schema](prisma/schema.prisma) maps the tables in the DBML diagram. Run `npm run db:generate` to generate the client. The dev, typecheck, and build commands also run generation automatically.
-
-| Environment | File | Database | Host port |
-| --- | --- | --- | --- |
-| Development | `.env.development` | `keyloop_dev` | `5432` |
-| Test | `.env.test` | `keyloop_test` | `5433` |
-
-Start the development database:
+### 2. Start PostgreSQL, migrate, and seed
 
 ```sh
 docker compose -p keyloop-dev --env-file .env.development up -d --wait postgres
-```
-
-Check the connection inside the container. The query should return `keyloop_dev`.
-
-```sh
-docker compose -p keyloop-dev --env-file .env.development exec -T postgres \
-  sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT current_database();"'
-```
-
-Start the test database when needed:
-
-```sh
-docker compose -p keyloop-test --env-file .env.test up -d --wait postgres
-```
-
-The two Compose projects use separate containers and data volumes. Each database is created when its volume is first initialized. The commands above start PostgreSQL. Applying Prisma migrations is a separate step. Reuse the same project name and environment file with `docker compose stop postgres` to stop a container.
-
-Apply the migrations to each database before using it:
-
-```sh
 NODE_ENV=development npx prisma migrate deploy
-NODE_ENV=test npx prisma migrate deploy
-```
-
-### Sample data
-
-Set `SEED_PASSWORD` (8–16 characters) in `.env.development`, apply the migrations, then run:
-
-```sh
 npm run db:seed
 ```
 
-The seed only runs against the local `keyloop_dev` database. It can be run again; each run resets the sample accounts to the current `SEED_PASSWORD`. All names, addresses and phone numbers are fictional.
+The seed creates fictional dealerships, service types, and accounts. Running it again updates the sample accounts to use the current `SEED_PASSWORD`.
 
-| Phone number | Account |
-| --- | --- |
-| `0900000001` | Admin |
-| `0900000011`, `0900000012` | Customers |
-| `0900000021` – `0900000024` | Technicians |
+| Role       | Sample phone numbers              |
+| ---------- | --------------------------------- |
+| Customer   | `0900000011`, `0900000012`        |
+| Technician | `0900000021` through `0900000024` |
+| Admin      | `0900000001`                      |
 
-It creates three dealerships. Ben Thanh Service Center has two bays and three technicians, Da Kao Service Center has one bay and one technician, and Tan Dinh Service Center has a bay but no technician, so booking there returns `SERVICE_NOT_OFFERED`. The services Quick Inspection, Oil Change and Brake Inspection take 20, 30 and 40 minutes. These durations are examples.
-
-### API responses
-
-JSON endpoints return `{ success: true, data }` on success, with optional `message` and pagination `meta`. Errors return `{ success: false, error: { code, message } }` with an appropriate HTTP status and optional `details`. The health check reports its status and UTC timestamp under `data`.
-
-### Request logs
-
-Every request under `/api` writes one JSON line to stdout after the response is sent. `/health` and `/api-docs` are not logged. Redirect or collect stdout to keep the lines.
-
-```json
-{"timestamp":"2026-12-21T09:15:02+07:00","level":"warn","event":"http_request","request_id":"3f9c2a1e-8b1d-4c55-9f0a-2d6c1b7e4a10","method":"POST","route":"/api/appointments","status":409,"duration_ms":38,"error_code":"SLOT_UNAVAILABLE","user_id":12,"body":{"dealership_id":1,"service_type_id":2,"vehicle_license_plate":"***","vehicle_license_plate_display":"***","scheduled_start_at":"2026-12-22T09:00:00+07:00"}}
-```
-
-- `level` is `info` below status 400, `warn` for 4xx and `error` for 5xx.
-- The response carries the same ID in the `X-Request-Id` header. The server generates it and ignores any value sent by the client.
-- `route` has no query string, and numeric IDs are replaced with `:id`.
-- `error_code` and `user_id` appear when the request failed or was authenticated. A successful booking also records `appointment_id`.
-- `params` and `body` are recorded only on appointment routes, and only after they pass validation. Passwords, phone numbers and license plates are masked.
-
-### Customer registration
-
-After applying the migrations, send `POST /api/auth/register` with a JSON body containing `full_name` (1–64 characters after trimming), `phone_number` (8–14 digits as a string), `password` (8–16 characters for the demo), and `confirm_password` (must match the password exactly). A successful request creates a user and customer profile in one transaction and returns HTTP 201 with `user_id`, `customer_id`, `full_name`, and `phone_number` under `data`. A duplicate phone number returns HTTP 409.
-
-### Login
-
-Send `POST /api/auth/login` with `phone_number` and `password`. Success returns HTTP 200 with `access_token`, `token_type` (`Bearer`), `expires_in` (3600 seconds), and `user` (`user_id`, `full_name`, `phone_number`, `roles`) under `data`. A wrong password and an unknown phone number both return HTTP 401 `INVALID_CREDENTIALS`.
-
-After 5 failed attempts within 15 minutes for the same IP address and phone number, the API returns HTTP 429 `TOO_MANY_ATTEMPTS` with a `Retry-After` header. The counter is held in memory, so it resets on restart and is not shared between instances. Behind a reverse proxy, Express `trust proxy` must be configured first so that the client IP is correct.
-
-Access tokens are HS256 JWTs carrying the user ID and roles. There is no refresh or revocation: a token, including its roles, stays valid until it expires.
-
-### Protected routes
-
-Send the token in an `Authorization: Bearer <token>` header. `GET /api/auth/me` returns the `user_id` and `roles` from the token. A missing, invalid, or expired token returns HTTP 401. In Swagger UI, use **Authorize** to set the token.
-
-### Registration limit and reverse proxies
-
-`POST /api/auth/register` accepts 10 well-formed requests per 15 minutes per client IP, then returns HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The number is an assumption, and users behind one shared network share the limit.
-
-`TRUST_PROXY_HOPS` (default `0`) is the number of reverse proxies in front of the API. Behind one proxy set it to `1`, otherwise every client is counted as the proxy. Keep `0` when clients connect directly, otherwise they can forge `X-Forwarded-For` and bypass the limits.
-
-### Dealerships and service types
-
-Use the public catalog endpoints to look up dealership and service type IDs. `GET /api/dealerships` returns `id`, `name`, `address`, and `zone` (`id`, `name`). `GET /api/service-types` returns `id`, `name`, and `duration_minutes`. Both return HTTP 200 with a `data` array sorted by `id` in ascending order, including an empty array when the catalog has no entries. If PostgreSQL is unavailable, both return HTTP 503 `DATABASE_UNAVAILABLE`.
-
-The two endpoints share a limit of 45 requests per minute per client IP. A booking screen needs two requests, so this allows about 22 screen loads a minute from one shared network; it is an assumption to revisit with real traffic data. Above the limit they return HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The counter is kept in memory, so it resets on restart and is not shared between instances.
-
-### Booking limit
-
-`POST /api/appointments` accepts 10 well-formed requests per 15 minutes per customer, including ones refused as unavailable, then returns HTTP 429 `TOO_MANY_REQUESTS` with a `Retry-After` header. The number is an assumption. It slows down spam but does not stop someone from holding slots over time or across several accounts. The counter is held in memory, so it resets on restart and is not shared between instances.
-
-### Cancel an appointment
-
-Send `PATCH /api/appointments/:appointment_id/cancel` with the customer's bearer token and no request body. It works on the customer's own appointment while the job has not started and the scheduled end has not been reached, even after the scheduled start. The bay, technician and vehicle are released at once, and repeating the request returns the recorded `canceled_at`. Otherwise it returns HTTP 409, or HTTP 404 for an appointment that is not theirs.
-
-### Start and complete an appointment
-
-Send `PATCH /api/appointments/:appointment_id/start` with the assigned technician's bearer token and no request body. The server records its current time in `started_at` and returns HTTP 200 with `id` and `started_at` under `data`. The response shows the time in `Asia/Ho_Chi_Minh`. Repeating the request while the job is in progress returns the original start time.
-
-A job can start from its scheduled start until just before its scheduled end. A late start is accepted even if it delays a later booking; the server logs a warning naming the affected appointments. The technician decides whether to take a late job: they should not start one that would run far into the next booking. Known limitation: a later booking that is kept waiting past its own scheduled end can no longer be started. Starting returns HTTP 409 if the appointment is too early, past its scheduled end, canceled, or completed, or if the assigned bay, technician or vehicle is still on another unfinished job.
-
-Send `PATCH /api/appointments/:appointment_id/complete` the same way to record `completed_at`, which releases the bay, technician and vehicle. Repeating it returns the recorded time. An appointment that has not started or was canceled returns HTTP 409. Both endpoints return HTTP 404 for an unknown or unassigned appointment.
-
-If a technician leaves a started job open, an admin can close it with `PATCH /api/admin/appointments/:appointment_id/complete`. The server logs which admin user closed it.
-
-### Try it with cURL
+### 3. Start the API
 
 ```sh
-curl -sS http://localhost:3000/api/dealerships
-curl -sS http://localhost:3000/api/service-types
-
-curl -sS -X POST http://localhost:3000/api/auth/register \
-  -H 'Content-Type: application/json' \
-  -d '{"full_name":"Demo Customer","phone_number":"0900000001","password":"demo pass","confirm_password":"demo pass"}'
-
-curl -sS -X POST http://localhost:3000/api/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"phone_number":"0900000001","password":"demo pass"}'
-
-# Paste data.access_token from the login response.
-TOKEN='<access_token>'
-curl -sS http://localhost:3000/api/auth/me -H "Authorization: Bearer $TOKEN"
+npm run dev
 ```
 
-Book an appointment with that token. Take `dealership_id` and `service_type_id` from the two catalog responses, and set a date within the next 90 days that is not a Sunday.
+From a second terminal, run `curl -fsS http://localhost:3000/health`. Expect HTTP 200 with `data.status` set to `ok`. The booking walkthrough below also exercises PostgreSQL. Open [Swagger UI](http://localhost:3000/api-docs/) for the interactive API contract. If you changed `PORT`, use that port in the URLs below.
+
+## Try the booking flow
+
+This walkthrough uses `curl` and `jq`. Use the seeded customer and choose a future Monday–Saturday within the next 90 days, in workshop local time. **Da Kao Service Center** has one bay and one technician qualified for **Quick Inspection**, so two different vehicles competing for the same time demonstrate the capacity check.
 
 ```sh
-curl -sS -X POST http://localhost:3000/api/appointments \
-  -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' \
-  -d '{"dealership_id":1,"service_type_id":1,"vehicle_license_plate":"51A-123.45","scheduled_date":"<YYYY-MM-DD>","scheduled_start_time":"09:00"}'
+API=http://localhost:3000
+
+DEALERSHIP_ID=$(curl -fsS "$API/api/dealerships" |
+  jq -er '.data[] | select(.name == "Da Kao Service Center") | .id')
+SERVICE_TYPE_ID=$(curl -fsS "$API/api/service-types" |
+  jq -er '.data[] | select(.name == "Quick Inspection") | .id')
+
+printf 'Enter the configured SEED_PASSWORD: '
+read -rs DEMO_PASSWORD
+printf '\n'
+TOKEN=$(jq -nc --arg password "$DEMO_PASSWORD" \
+  '{phone_number: "0900000011", password: $password}' |
+  curl -fsS "$API/api/auth/login" -H 'Content-Type: application/json' --data-binary @- |
+  jq -er '.data.access_token')
+unset DEMO_PASSWORD
+
+printf 'Enter a future workshop date (YYYY-MM-DD): '
+read -r BOOKING_DATE
 ```
 
-Success returns HTTP 201 with the assigned service bay and technician. Sending the same request again returns HTTP 409 `VEHICLE_ALREADY_BOOKED`.
-
-### Code formatting
-
-Run `npm run format` to format TypeScript source, tests, and the project configuration covered by Prettier. Run `npm run format:check` to check formatting without editing files.
-
-### Tests and build
-
-Run these commands from the repository root. Stop the dev server before starting the compiled API on the same port.
+Book the first vehicle. Expect HTTP 201 with the appointment ID, assigned bay and technician, and scheduled start and end times.
 
 ```sh
-npm run typecheck
+book() {
+  jq -nc --argjson dealership "$DEALERSHIP_ID" --argjson service "$SERVICE_TYPE_ID" \
+    --arg plate "$1" --arg date "$BOOKING_DATE" \
+    '{dealership_id: $dealership, service_type_id: $service, vehicle_license_plate: $plate,
+      scheduled_date: $date, scheduled_start_time: "09:00"}' |
+    curl -sS "$API/api/appointments" -H "Authorization: Bearer $TOKEN" \
+      -H 'Content-Type: application/json' --data-binary @- -w '\nHTTP %{http_code}\n'
+}
+
+book '51A-123.45'
+```
+
+With the first appointment still active, book a different vehicle at the same time. Expect HTTP 409 with `error.code` set to `SLOT_UNAVAILABLE`. Repeating the first request with the same plate instead returns `VEHICLE_ALREADY_BOOKED`.
+
+```sh
+book '51A-678.90'
+```
+
+To release the slot, copy the first response's `data.id` into the cancel request. Expect HTTP 200 with `data.canceled_at`. Run the second booking again to see the available slot return HTTP 201.
+
+```sh
+printf 'Enter the first appointment ID: '
+read -r APPOINTMENT_ID
+curl -fsS -X PATCH "$API/api/appointments/$APPOINTMENT_ID/cancel" \
+  -H "Authorization: Bearer $TOKEN" -w '\n'
+book '51A-678.90'
+```
+
+To repeat the walkthrough at the same date and time, cancel the last appointment using its ID.
+
+## API reference
+
+| Method and route                                         | Caller              | Behavior                                                                            |
+| -------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------- |
+| `POST /api/appointments`                                 | Customer            | Book a vehicle at a dealership for the selected service and time.                   |
+| `PATCH /api/appointments/:appointment_id/cancel`         | Appointment owner   | Cancel an unstarted appointment before its scheduled end and release its resources. |
+| `PATCH /api/appointments/:appointment_id/start`          | Assigned technician | Start service within the scheduled window if the assigned resources are free.       |
+| `PATCH /api/appointments/:appointment_id/complete`       | Assigned technician | Complete a started job and release the bay, technician, and vehicle.                |
+| `PATCH /api/admin/appointments/:appointment_id/complete` | Admin               | Close a started job left open by a technician.                                      |
+| `GET /api/dealerships`, `GET /api/service-types`         | Public              | List dealerships and service types, including service durations.                    |
+| `POST /api/auth/register`, `POST /api/auth/login`        | Public              | Register a customer or sign in to obtain a bearer token.                            |
+| `GET /api/auth/me`                                       | Signed-in user      | Return the user ID and roles carried by the token.                                  |
+
+Send `Authorization: Bearer <token>` on protected routes. Tokens expire after one hour. The appointment `PATCH` routes take no request body. JSON responses use `{ success: true, data }` on success and `{ success: false, error: { code, message } }` on failure. Use **Authorize** in Swagger UI to set a bearer token and inspect request fields and response codes.
+
+Workshop hours are Monday–Saturday, 07:30–17:00. The server calculates the end time from the service duration. A dealership-level transaction lock and PostgreSQL overlap constraints prevent conflicting assignments. The vehicle overlap rule applies across dealerships. The API reports conflicts for the requested slot. Alternative time suggestions are outside the implemented scope.
+
+API request logs are written as JSON to stdout. Use the response's `X-Request-Id` to find its log entry. Rate-limit counters are in memory per API process. `TRUST_PROXY_HOPS` defaults to `0` for direct connections. Set it to match the proxy chain if deploying behind a reverse proxy.
+
+## Build and test
+
+To run the compiled API against the development database, stop the watch server first if it is using port 3000.
+
+```sh
+npm run build
+NODE_ENV=development npm start
+```
+
+The build generates the Prisma client and OpenAPI document before compiling to `dist/`. For deployment, `NODE_ENV=production npm start` reads `DATABASE_URL` and `JWT_SECRET` from the deployment environment or `.env`. Swagger UI is disabled in production.
+
+### Checks without PostgreSQL
+
+```sh
 npm test
 npm run test:unit
-npm run test:integration
-npm run build
-npm start
+npm run typecheck
+npm run format:check
 ```
 
-`npm test` covers environment loading and the response contract. `npm run test:unit` runs the Vitest unit tests without a database. `npm run test:integration` needs the test database running and migrated, and `JWT_SECRET` in `.env.test`.
+`npm test` covers environment loading and the JSON response contract. The Vitest unit suite covers input validation, workshop time, resource occupancy, authentication, logging, and rate limiting.
 
-On macOS and Linux, run `NODE_ENV=production npm start` to start the compiled API with Swagger UI disabled. The health endpoint remains available.
+### Integration tests with PostgreSQL
 
-Swagger Autogen reads route annotations and writes `src/generated/swagger.json`. The dev, test, typecheck, and build commands generate it automatically. Run `npm run swagger` to regenerate it after editing route annotations.
+Create the test configuration from the template.
 
-## Project status
+```sh
+cp -n .env.example .env.test
+```
 
-The API includes health, customer registration, login, `GET /api/auth/me`, public dealership and service type catalogs, appointment booking and cancellation, and endpoints for assigned technicians to start and complete a job. Integration tests cover booking, concurrent requests, and the start and completion transitions.
+Set `POSTGRES_DB=keyloop_test`, `POSTGRES_PORT=5433`, a local `POSTGRES_PASSWORD`, and a separate `JWT_SECRET` of at least 32 characters in `.env.test`. Keep the workshop time zone at the default `Asia/Ho_Chi_Minh` for the test fixtures. The separate Compose project keeps test data in its own container and volume. The integration tests create their own fixtures.
 
-The AI Collaboration Narrative is planned.
+```sh
+docker compose -p keyloop-test --env-file .env.test up -d --wait postgres
+NODE_ENV=test npx prisma migrate deploy
+npm run test:integration
+```
 
-### Future development
+The suite verifies that a successful booking is stored with the assigned resources, unavailable resources produce a conflict, and cancellation and completion release resources. Concurrency cases send five simultaneous requests against two bays or one qualified technician and check that only the available capacity is booked. Another case requests the same vehicle at two dealerships and checks that only one appointment is stored.
 
-Suggested booking times are not implemented. When a requested time cannot be booked, a later version would suggest the earliest available start after it at the same dealership, if one exists. A suggestion would not reserve resources.
+## AI Collaboration Narrative
+
+### How I guided the AI
+
+I gave the AI the three acceptance criteria for Scenario A and asked it to work in small steps, from request validation through availability checks and persistence. I asked it to make assumptions explicit and explain how each proposal would affect a customer trying to book. I chose customer self-booking, shared workshop hours, and a fixed duration per service, and recorded those decisions in the design document.
+
+### How I reviewed and refined its output
+
+For concurrent booking, the initial approach was to retry resource selection once after a conflicting write. I asked the AI to compare that with locking before checking availability. I chose a transaction lock per dealership so that a waiting request can see the newly stored appointment and pick another eligible resource. Reviewing that choice also exposed the cross-dealership case, which is covered by the database's vehicle overlap constraint.
+
+I checked the resulting behavior against the scenario using integration tests on PostgreSQL. One test isolates bay capacity and another isolates technician capacity, so a failure identifies which limit the allocation ignored. The same-vehicle test across two dealerships checks that the rule holds outside the scope of a single dealership lock.
+
+### How I ensured code quality
+
+I reviewed the API contract and migrations alongside the service logic. Request validation handles input shape, the service enforces booking rules, and PostgreSQL guards the stored result under concurrent writes. I used focused unit tests for time and occupancy rules, HTTP integration tests for persistence and lifecycle transitions, and TypeScript and formatting checks for the final code. The [GenAI section of the design document](docs/system-design/SYSTEM-DESIGN.md#genai-in-the-design-process) records the design alternatives and their rationale.
