@@ -10,8 +10,8 @@
       {
         "name": "zones",
         "schemaName": "public",
-        "x": 12,
-        "y": 12
+        "x": 6.590885123341707,
+        "y": -723.6396232255239
       },
       {
         "name": "service_types",
@@ -54,6 +54,18 @@
         "schemaName": "public",
         "x": -456.40677966101697,
         "y": 650
+      },
+      {
+        "name": "admins",
+        "schemaName": "public",
+        "x": 603.47509765625,
+        "y": 423
+      },
+      {
+        "name": "technician_service_types",
+        "schemaName": "public",
+        "x": 1778.12548828125,
+        "y": 12
       }
     ],
     "tableGroupCollapseStates": [],
