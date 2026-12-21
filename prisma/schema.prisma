@@ -140,5 +140,6 @@ model Appointment {
   service_bay           ServiceBay  @relation(fields: [dealership_id, service_bay_id], references: [dealership_id, id], onDelete: NoAction, onUpdate: NoAction)
   technician            Technician  @relation(fields: [dealership_id, technician_id], references: [dealership_id, id], onDelete: NoAction, onUpdate: NoAction)
 
+  // Partial indexes and exclusion constraints are defined only in the migrations.
   @@map("appointments")
 }
