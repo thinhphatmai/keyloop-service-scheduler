@@ -99,6 +99,20 @@ NODE_ENV=test npx prisma migrate deploy
 
 JSON endpoints return `{ success: true, data }` on success, with optional `message` and pagination `meta`. Errors return `{ success: false, error: { code, message } }` with an appropriate HTTP status and optional `details`. The health check reports its status and UTC timestamp under `data`.
 
+### Request logs
+
+Every request under `/api` writes one JSON line to stdout after the response is sent. `/health` and `/api-docs` are not logged. Redirect or collect stdout to keep the lines.
+
+```json
+{"timestamp":"2026-12-21T09:15:02+07:00","level":"warn","event":"http_request","request_id":"3f9c2a1e-8b1d-4c55-9f0a-2d6c1b7e4a10","method":"POST","route":"/api/appointments","status":409,"duration_ms":38,"error_code":"SLOT_UNAVAILABLE","user_id":12,"body":{"dealership_id":1,"service_type_id":2,"vehicle_license_plate":"***","vehicle_license_plate_display":"***","scheduled_start_at":"2026-12-22T09:00:00+07:00"}}
+```
+
+- `level` is `info` below status 400, `warn` for 4xx and `error` for 5xx.
+- The response carries the same ID in the `X-Request-Id` header. The server generates it and ignores any value sent by the client.
+- `route` has no query string, and numeric IDs are replaced with `:id`.
+- `error_code` and `user_id` appear when the request failed or was authenticated. A successful booking also records `appointment_id`.
+- `params` and `body` are recorded only on appointment routes, and only after they pass validation. Passwords, phone numbers and license plates are masked.
+
 ### Customer registration
 
 After applying the migrations, send `POST /api/auth/register` with a JSON body containing `full_name` (1–64 characters after trimming), `phone_number` (8–14 digits as a string), `password` (8–16 characters for the demo), and `confirm_password` (must match the password exactly). A successful request creates a user and customer profile in one transaction and returns HTTP 201 with `user_id`, `customer_id`, `full_name`, and `phone_number` under `data`. A duplicate phone number returns HTTP 409.

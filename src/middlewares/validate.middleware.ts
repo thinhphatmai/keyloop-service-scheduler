@@ -23,6 +23,8 @@ export function validateDto(
       )
     }
 
+    // Lets the request log record the input, which is now known to be clean.
+    response.locals.input_validated = true
     if ('body' in result.data) request.body = result.data.body
     if ('params' in result.data) {
       response.locals.validated_params = result.data.params

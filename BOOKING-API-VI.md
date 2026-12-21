@@ -172,14 +172,16 @@ Không. Giờ bắt đầu chỉ cần sau thời điểm gửi request. Khoản
 - Con số là giả định.
 - Giới hạn đã biết: chỉ chặn spam, không chặn giữ chỗ ảo. Mở rộng: giới hạn số lịch đang chờ của mỗi khách, xác thực OTP, đặt cọc.
 
-### Câu 8. Ghi log gì khi đặt lịch? (đã chốt nội dung, làm sau)
+### Câu 8. Ghi log gì? (đã chốt, đã làm)
 
-Mỗi request đặt lịch ghi một dòng JSON: `event`, `request_id` (trả về cả trong header `X-Request-Id`), `outcome`, `error_code`, `dealership_id`, `service_type_id`, `customer_id`, `retried`, `duration_ms`.
+Mọi request dưới `/api` ghi một dòng JSON ra stdout, không lưu vào database: `timestamp`, `level`, `event`, `request_id` (trả về cả trong header `X-Request-Id`), `method`, `route`, `status`, `duration_ms`, và khi có thì `error_code`, `user_id`, `appointment_id`, `params`, `body`.
 
-- Không ghi biển số, số điện thoại, họ tên, token.
+- Log ra stdout vì không phụ thuộc database, vẫn ghi được khi database lỗi. Nơi chạy ứng dụng lo việc gom và lưu log.
+- `params`, `body` chỉ ghi ở route bật `logOptions({ include_input: true })` (hiện là các route lịch hẹn) và chỉ khi đã qua validate.
+- Che biển số, số điện thoại, mật khẩu trên một bản sao của input. Không ghi họ tên, token.
 - Chưa thêm thư viện, dùng `console.log` chuỗi JSON.
+- So với bản chốt trước: bỏ `outcome` (đã có `level`, `status`) và `retried` (không còn vòng thử lại), thay `customer_id` bằng `user_id` để dùng được cho mọi vai trò.
 - Metrics và tracing (OpenTelemetry) chỉ mô tả trong tài liệu thiết kế.
-- Đề bài yêu cầu observability, nên cần làm trước khi nộp.
 
 ### Idempotency (chưa làm, lưu để làm sau)
 
@@ -420,7 +422,7 @@ Kết quả B4: integration 46/46, bộ đồng thời chạy lặp nhiều lầ
 
 - `409 SLOT_UNAVAILABLE`: gợi ý giờ gần nhất còn trống (`details.suggested_start_at`). Đây là quy tắc đã chốt trong `BOOKING-WORKFLOW-VI.md`, chỉ lùi thời điểm làm, không bỏ.
 - `422 OUTSIDE_WORKING_HOURS`: gợi ý giờ gần nhất còn trống.
-- Log mỗi lần đặt lịch (mục 4b, câu 8).
+- Log mỗi lần đặt lịch (mục 4b, câu 8). Đã làm.
 - Idempotency cho request đặt lịch (mục 4b).
 - Cảnh báo lịch kế tiếp có nguy cơ trễ.
 - Rate limit đặt lịch (mục 4b, câu 7), ngay khi luồng đặt chạy được.

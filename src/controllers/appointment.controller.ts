@@ -20,6 +20,8 @@ export async function createAppointment(
   // The identity comes from the token, never from the body.
   const { user_id } = response.locals.auth as AuthContext
   const appointment = await bookAppointment(user_id, request.body)
+  // The new id is not in the request, so hand it to the request log.
+  response.locals.appointment_id = appointment.id
   return successResponse(response, appointment, undefined, 201)
 }
 

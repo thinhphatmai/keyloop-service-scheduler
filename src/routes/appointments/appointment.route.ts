@@ -11,12 +11,14 @@ import {
   AppointmentSchema,
 } from '../../lib/types/appointment.type.js'
 import { requireAuth, requireRole } from '../../middlewares/auth.middleware.js'
+import { logOptions } from '../../middlewares/request-log.middleware.js'
 import { validateDto } from '../../middlewares/validate.middleware.js'
 
 export const appointmentRouter = Router()
 
 appointmentRouter.patch(
   '/appointments/:appointment_id/start',
+  logOptions({ include_input: true }),
   requireAuth,
   requireRole('technician'),
   validateDto(AppointmentIdSchema),
@@ -41,6 +43,7 @@ appointmentRouter.patch(
 
 appointmentRouter.patch(
   '/appointments/:appointment_id/complete',
+  logOptions({ include_input: true }),
   requireAuth,
   requireRole('technician'),
   validateDto(AppointmentIdSchema),
@@ -65,6 +68,7 @@ appointmentRouter.patch(
 
 appointmentRouter.patch(
   '/admin/appointments/:appointment_id/complete',
+  logOptions({ include_input: true }),
   requireAuth,
   requireRole('admin'),
   validateDto(AppointmentIdSchema),
@@ -89,6 +93,7 @@ appointmentRouter.patch(
 
 appointmentRouter.patch(
   '/appointments/:appointment_id/cancel',
+  logOptions({ include_input: true }),
   requireAuth,
   requireRole('customer'),
   validateDto(AppointmentIdSchema),
@@ -113,6 +118,7 @@ appointmentRouter.patch(
 
 appointmentRouter.post(
   '/appointments',
+  logOptions({ include_input: true }),
   requireAuth,
   requireRole('customer'),
   validateDto(AppointmentSchema),
