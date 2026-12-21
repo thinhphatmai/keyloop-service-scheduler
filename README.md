@@ -94,6 +94,24 @@ NODE_ENV=development npx prisma migrate deploy
 NODE_ENV=test npx prisma migrate deploy
 ```
 
+### Sample data
+
+Set `SEED_PASSWORD` (8–16 characters) in `.env.development`, apply the migrations, then run:
+
+```sh
+npm run db:seed
+```
+
+The seed only runs against the local `keyloop_dev` database. It can be run again; each run resets the sample accounts to the current `SEED_PASSWORD`. All names, addresses and phone numbers are fictional.
+
+| Phone number | Account |
+| --- | --- |
+| `0900000001` | Admin |
+| `0900000011`, `0900000012` | Customers |
+| `0900000021` – `0900000024` | Technicians |
+
+It creates three dealerships. Ben Thanh Service Center has two bays and three technicians, Da Kao Service Center has one bay and one technician, and Tan Dinh Service Center has a bay but no technician, so booking there returns `SERVICE_NOT_OFFERED`. The services Quick Inspection, Oil Change and Brake Inspection take 20, 30 and 40 minutes. These durations are examples.
+
 ### API responses
 
 JSON endpoints return `{ success: true, data }` on success, with optional `message` and pagination `meta`. Errors return `{ success: false, error: { code, message } }` with an appropriate HTTP status and optional `details`. The health check reports its status and UTC timestamp under `data`.
@@ -176,6 +194,17 @@ curl -sS -X POST http://localhost:3000/api/auth/login \
 TOKEN='<access_token>'
 curl -sS http://localhost:3000/api/auth/me -H "Authorization: Bearer $TOKEN"
 ```
+
+Book an appointment with that token. Take `dealership_id` and `service_type_id` from the two catalog responses, and set a date within the next 90 days that is not a Sunday.
+
+```sh
+curl -sS -X POST http://localhost:3000/api/appointments \
+  -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"dealership_id":1,"service_type_id":1,"vehicle_license_plate":"51A-123.45","scheduled_date":"<YYYY-MM-DD>","scheduled_start_time":"09:00"}'
+```
+
+Success returns HTTP 201 with the assigned service bay and technician. Sending the same request again returns HTTP 409 `VEHICLE_ALREADY_BOOKED`.
 
 ### Code formatting
 

@@ -24,7 +24,9 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "db:validate": "prisma validate",
-    "db:generate": "prisma generate"
+    "db:generate": "prisma generate",
+    "predb:seed": "npm run db:generate",
+    "db:seed": "cross-env NODE_ENV=development tsx prisma/seed.ts"
   },
   "keywords": [],
   "author": "",
