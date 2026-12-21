@@ -15,8 +15,8 @@ Backend implementation project for Scenario A of the Keyloop coding challenge. T
 
 A mock client will call an Express REST API. A TypeScript service running on Node.js will validate requests, allocate resources, and persist confirmed appointments in PostgreSQL. Database constraints will protect against overlapping bookings when requests arrive concurrently.
 
-- [Entity relationship diagram](docs/system-design/erd.mmd)
-- [Database schema in DBML](docs/system-design/schema.dbml)
+- [Entity relationship diagram](docs/system-design/drafts/erd.mmd)
+- [Database schema in DBML](docs/system-design/drafts/schema.dbml)
 
 ## Local development
 

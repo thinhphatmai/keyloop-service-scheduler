@@ -1,0 +1,9 @@
+# Định hướng hoàn thiện bài nộp
+
+Mình đồng ý. **Phần còn thiếu quan trọng nhất là biến công việc đã làm thành một bài nộp mà người chấm có thể đọc, chạy và kiểm chứng.** Backend đã có luồng đặt lịch cốt lõi và test đồng thời. Bài nộp cần làm rõ vì sao bạn chọn thiết kế hiện tại, đâu là giả định nghiệp vụ, và bạn đã dùng bằng chứng gì để xác nhận hệ thống hoạt động.
+
+- **System Design Document** là phần cần làm trước. Thư mục `docs/system-design` có nhiều chi tiết hữu ích, nhưng người đọc phải ghép kiến trúc, quy tắc nghiệp vụ, API và mô hình dữ liệu từ nhiều file. Mình sẽ dùng bản tiếng Việt để biên tập một tài liệu thiết kế thống nhất, rồi xuất bản tiếng Anh. Bố cục nên đi từ phạm vi và giả định, đến sơ đồ kiến trúc, luồng đặt lịch, mô hình dữ liệu và xử lý đồng thời, rồi tới hiệu năng, observability và cách GenAI tham gia vào thiết kế. ERD, DBML và tài liệu API có thể được dẫn từ những mục liên quan. [Bản thiết kế hiện tại](drafts/SYSTEM-DESIGN-VI.md)
+- **README** đã có khá nhiều hướng dẫn chạy. Việc còn lại là kiểm tra chúng theo đúng trình tự người chấm sẽ làm từ một checkout mới, từ cấu hình môi trường, migrate, seed đến đặt lịch và chạy test. Phần thiếu rõ nhất là **AI Collaboration Narrative**. Nên chọn vài ví dụ cụ thể về yêu cầu bạn giao cho AI, cách bạn kiểm tra đầu ra, và quyết định bạn đã sửa sau khi đối chiếu với quy tắc nghiệp vụ hoặc kết quả test. [README hiện tại](../../README.md)
+- **Video** nên bám vào một luồng demo ngắn. Đặt lịch thành công, gửi một yêu cầu cạnh tranh cho cùng tài nguyên và cho thấy vì sao hệ thống từ chối, rồi dùng kết quả test đồng thời để củng cố phần giải thích. Dành 1–2 phút cho câu chuyện làm việc với AI, theo yêu cầu của đề.
+
+Thứ tự mình chọn là **chốt System Design → chạy lại toàn bộ hướng dẫn trong README và viết AI Collaboration Narrative → diễn tập rồi quay video**. Khi đó cả ba phần sẽ kể cùng một câu chuyện, với mã nguồn và test để người chấm tự đối chiếu.

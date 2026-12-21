@@ -66,6 +66,6 @@ Request flow: `routes/` → `validateDto(schema)` → `controllers/` → `servic
 
 ## Booking rules
 
-Booking, cancellation, start and completion are implemented. Suggested alternative times are future development, not implemented. Before changing booking, read `BOOKING-WORKFLOW-VI.md` (workshop hours, technician selection order, per-dealership lock during assignment). Entries marked `Chưa chốt` are still open.
+Booking, cancellation, start and completion are implemented. Suggested alternative times are future development, not implemented. Before changing booking, read `docs/system-design/drafts/BOOKING-WORKFLOW-VI.md` (workshop hours, technician selection order, per-dealership lock during assignment). Entries marked `Chưa chốt` are still open.
 
-`DISCUSSION.md`, `SCENARIOS-VI.md`, `KEYLOOP-JOB.md` and `docs/system-design/SYSTEM-DESIGN-VI.md` are gitignored local files, so they may be absent from a clone.
+`DISCUSSION.md`, `SCENARIOS-VI.md`, `KEYLOOP-JOB.md` and `docs/system-design/drafts/SYSTEM-DESIGN-VI.md` are gitignored local files, so they may be absent from a clone.
